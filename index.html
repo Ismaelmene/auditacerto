@@ -4231,6 +4231,7 @@ let adminScopeKey = "";       // farmGroupKey da fazenda selecionada
 let selectedRetiros = new Set(); // retiros marcados na checklist
 let adminAllAnimals = [];     // cache de todos os animais da fazenda selecionada (todos os retiros)
 let adminFeedUnsub = null;    // unsubscribe do listener em tempo real
+let adminLoadedKey = "";      // fazenda cujos animais já foram carregados (carrega só quando o admin escolhe retiro/data)
 let charts = { categoria:null, sexo:null, dg:null };
 
 document.getElementById('btn-admin-logout').addEventListener('click', ()=>{
@@ -4352,7 +4353,7 @@ document.getElementById('btn-excluir-manejo').addEventListener('click', async ()
     document.getElementById('excluir-manejo-preview').classList.add('hide');
     document.getElementById('btn-excluir-manejo').classList.add('hide');
     manejoParaExcluir = null;
-    if(adminScopeKey === (document.getElementById('excluir-manejo-fazenda-select').value)) await loadAdminScopedAnimals();
+    if(adminScopeKey && adminLoadedKey === adminScopeKey && adminScopeKey === (document.getElementById('excluir-manejo-fazenda-select').value)) await loadAdminScopedAnimals();
   } catch(e){ console.error(e); toast('Erro ao apagar — parte pode ter sido apagada. Confere antes de importar de novo.'); }
   finally { setLoading(false); }
 });
@@ -4538,7 +4539,7 @@ document.getElementById('btn-transf-aplicar').addEventListener('click', async ()
     toast(`${feitos} animal(is) transferido(s) para ${formatDataBR(dataDestino)}.`);
     transfReset();
     document.getElementById('transf-data-destino').value = '';
-    if(adminScopeKey === farmGroupKey) await loadAdminScopedAnimals();
+    if(adminScopeKey === farmGroupKey && adminLoadedKey === adminScopeKey) await loadAdminScopedAnimals();
   } catch(e){
     console.error(e);
     toast(`Erro — ${feitos} de ${ordenados.length} foram transferidos. Busque de novo a data de origem pra conferir o que sobrou.`);
@@ -4633,9 +4634,14 @@ async function renderAdmin(){
   });
   const listaFazendas = Object.values(porGrupo).sort((a,b)=>a.nome.localeCompare(b.nome));
   const selFazenda = document.getElementById('admin-scope-fazenda');
-  selFazenda.innerHTML = listaFazendas.length
-    ? listaFazendas.map(f=>`<option value="${f.key}">${f.nome} (${f.retiros.length} retiro${f.retiros.length>1?'s':''})</option>`).join("")
-    : `<option value="">Nenhuma fazenda cadastrada ainda</option>`;
+  selFazenda.innerHTML = `<option value="">${listaFazendas.length ? 'Selecione a fazenda...' : 'Nenhuma fazenda cadastrada ainda'}</option>` +
+    listaFazendas.map(f=>`<option value="${f.key}">${f.nome} (${f.retiros.length} retiro${f.retiros.length>1?'s':''})</option>`).join("");
+  selFazenda.value = "";
+  // toda vez que abre o painel: nada carregado, nada marcado — o admin escolhe retiro e/ou datas
+  document.getElementById('admin-periodo-tipo').value = 'todos';
+  document.getElementById('admin-periodo-datas').classList.add('hide');
+  document.getElementById('admin-data-de').value = "";
+  document.getElementById('admin-data-ate').value = "";
   renderDangerFazendaSelect();
 
   await applyAdminScope();
@@ -4646,13 +4652,32 @@ document.getElementById('admin-scope-fazenda').addEventListener('change', applyA
 
 async function applyAdminScope(){
   adminScopeKey = document.getElementById('admin-scope-fazenda').value;
-  // ao trocar de fazenda, seleciona todos os retiros dela por padrão
-  const retiros = adminFazendas.filter(f=>(f.farmGroupKey||f.id)===adminScopeKey);
-  selectedRetiros = new Set(retiros.map(r=> r.retiro || 'Sede'));
+  // ao trocar de fazenda NÃO seleciona nada: o admin marca o retiro e/ou a data
+  selectedRetiros = new Set();
+  if(adminFeedUnsub){ adminFeedUnsub(); adminFeedUnsub = null; }
+  adminAllAnimals = []; adminAllLotes = []; adminLoadedKey = "";
   // limpa a busca de edição — os resultados eram de outra fazenda
   const buscaEdicao = document.getElementById('admin-edit-search');
   if(buscaEdicao){ buscaEdicao.value = ""; document.getElementById('admin-edit-search-results').innerHTML = ""; }
-  await loadAdminScopedAnimals();
+  await adminMaybeLoad();
+}
+
+// há filtro escolhido? (algum retiro marcado OU alguma data preenchida)
+function adminTemFiltro(){
+  if(!adminScopeKey) return false;
+  if(selectedRetiros.size > 0) return true;
+  const tipo = document.getElementById('admin-periodo-tipo').value;
+  return tipo === 'intervalo' && !!(document.getElementById('admin-data-de').value || document.getElementById('admin-data-ate').value);
+}
+// só vai buscar os animais depois que o admin escolheu retiro e/ou data
+async function adminMaybeLoad(){
+  if(!adminScopeKey){ await loadAdminScopedAnimals(); return; }
+  if(adminTemFiltro() && adminLoadedKey !== adminScopeKey){ await loadAdminScopedAnimals(); }
+  else { renderRetiroChecklist(); applyRetiroFilterAndRender(); }
+}
+// usado por ações que precisam dos dados da fazenda toda (busca de edição, limpar duplicados)
+async function ensureAdminLoaded(){
+  if(adminScopeKey && adminLoadedKey !== adminScopeKey) await loadAdminScopedAnimals();
 }
 
 function renderRetiroChecklist(){
@@ -4669,7 +4694,8 @@ function renderRetiroChecklist(){
   wrap.innerHTML = retiros.map(r=>{
     const nomeRetiro = r.retiro || 'Sede';
     const auditoresAqui = Array.from(new Set(adminAllAnimals.filter(a=>(a.retiro||'Sede')===nomeRetiro).map(a=>a.auditorNome).filter(Boolean)));
-    const auditorTxt = auditoresAqui.length ? auditoresAqui.join(', ') : 'sem auditoria ainda';
+    const carregado = adminLoadedKey === adminScopeKey;
+    const auditorTxt = !carregado ? 'marque para carregar os dados' : (auditoresAqui.length ? auditoresAqui.join(', ') : 'sem auditoria ainda');
     const checked = selectedRetiros.has(nomeRetiro) ? 'checked' : '';
     return `<label class="pend-item" style="font-family:'Inter';background:var(--white);border:2px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;">
       <input type="checkbox" class="retiro-check" data-retiro="${nomeRetiro}" ${checked}>
@@ -4679,13 +4705,14 @@ function renderRetiroChecklist(){
   wrap.querySelectorAll('.retiro-check').forEach(cb=>{
     cb.addEventListener('change', ()=>{
       if(cb.checked) selectedRetiros.add(cb.dataset.retiro); else selectedRetiros.delete(cb.dataset.retiro);
-      applyRetiroFilterAndRender();
+      adminMaybeLoad();
     });
   });
 }
 
 function adminFilteredList(){
-  let lista = adminAllAnimals.filter(a => selectedRetiros.has(a.retiro || 'Sede'));
+  if(!adminTemFiltro()) return [];
+  let lista = selectedRetiros.size ? adminAllAnimals.filter(a => selectedRetiros.has(a.retiro || 'Sede')) : adminAllAnimals.slice();
   const tipo = document.getElementById('admin-periodo-tipo').value;
   if(tipo === 'intervalo'){
     const de = document.getElementById('admin-data-de').value;
@@ -4697,18 +4724,20 @@ function adminFilteredList(){
 }
 document.getElementById('admin-periodo-tipo').addEventListener('change', (e)=>{
   document.getElementById('admin-periodo-datas').classList.toggle('hide', e.target.value!=='intervalo');
-  applyRetiroFilterAndRender();
+  adminMaybeLoad();
 });
-document.getElementById('admin-data-de').addEventListener('change', applyRetiroFilterAndRender);
-document.getElementById('admin-data-ate').addEventListener('change', applyRetiroFilterAndRender);
+document.getElementById('admin-data-de').addEventListener('change', adminMaybeLoad);
+document.getElementById('admin-data-ate').addEventListener('change', adminMaybeLoad);
 document.getElementById('btn-admin-export-xlsx').addEventListener('click', ()=>{
   const nomeFazenda = document.getElementById('admin-scope-fazenda').selectedOptions[0]?.textContent || 'fazenda';
-  exportExcelFrom(adminFilteredList(), nomeFazenda);
+  const listaX = adminFilteredList();
+  if(!listaX.length){ toast(adminTemFiltro() ? "Nenhum animal para exportar." : "Selecione o retiro ou a data primeiro."); return; }
+  exportExcelFrom(listaX, nomeFazenda);
 });
 document.getElementById('btn-admin-export-pdf').addEventListener('click', async ()=>{
   const nomeFazenda = document.getElementById('admin-scope-fazenda').selectedOptions[0]?.textContent || 'fazenda';
   const lista = adminFilteredList();
-  if(!lista.length){ toast("Nenhum animal para exportar."); return; }
+  if(!lista.length){ toast(adminTemFiltro() ? "Nenhum animal para exportar." : "Selecione o retiro ou a data primeiro."); return; }
   setLoading(true);
   const cd = computeChartsData(lista);
   const chartsSpec = Object.values(cd).map(g=>({
@@ -4756,6 +4785,7 @@ function acharGruposIdDuplicado(lista){
 }
 document.getElementById('btn-admin-limpar-duplicados').addEventListener('click', async ()=>{
   if(!adminScopeKey){ toast('Selecione uma fazenda primeiro.'); return; }
+  await ensureAdminLoaded();
   const grupos = acharGruposIdDuplicado(adminAllAnimals);
   if(!grupos.length){
     alert(`Nenhum ID duplicado encontrado nessa fazenda. Total atual: ${adminAllAnimals.length} animais.`);
@@ -4797,6 +4827,11 @@ document.getElementById('btn-admin-limpar-duplicados').addEventListener('click',
 });
 
 function applyRetiroFilterAndRender(){
+  if(!adminTemFiltro()){
+    renderAdminCharts([]);
+    document.getElementById('admin-feed').innerHTML = `<div class="empty-state">${adminScopeKey ? 'Marque o retiro e/ou escolha a data para carregar os dados.' : 'Selecione a fazenda, depois o retiro e/ou a data.'}</div>`;
+    return;
+  }
   const filtrada = adminFilteredList();
   renderAdminCharts(filtrada);
   renderAdminFeed(filtrada);
@@ -4807,9 +4842,8 @@ async function loadAdminScopedAnimals(){
   if(adminFeedUnsub){ adminFeedUnsub(); adminFeedUnsub = null; }
   renderRetiroChecklist();
   if(!adminScopeKey){
-    adminAllAnimals = []; adminAllLotes = [];
-    renderAdminCharts([]);
-    document.getElementById('admin-feed').innerHTML = `<div class="empty-state">Nenhuma fazenda selecionada.</div>`;
+    adminAllAnimals = []; adminAllLotes = []; adminLoadedKey = "";
+    applyRetiroFilterAndRender();
     return;
   }
   setLoading(true);
@@ -4817,17 +4851,25 @@ async function loadAdminScopedAnimals(){
     const lotesSnap = await getSafe(db.collection('lotes').where('farmGroupKey','==', adminScopeKey), 8000);
     adminAllLotes = lotesSnap.uncertain ? [] : lotesSnap.docs.map(d=>({ docId:d.id, ...d.data() }));
     const query = db.collection('animais').where('farmGroupKey','==', adminScopeKey);
-    adminFeedUnsub = query.onSnapshot(snap=>{
-      adminAllAnimals = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
-      renderRetiroChecklist();
-      applyRetiroFilterAndRender();
-      const buscaEdicao = document.getElementById('admin-edit-search');
-      if(buscaEdicao && buscaEdicao.value.trim()) renderAdminEditSearchResults();
-    }, err=>{ console.error(err); });
+    adminLoadedKey = adminScopeKey;
+    await new Promise(resolve=>{
+      let feito = false;
+      const fim = ()=>{ if(!feito){ feito = true; resolve(); } };
+      setTimeout(fim, 10000);
+      adminFeedUnsub = query.onSnapshot(snap=>{
+        adminAllAnimals = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
+        renderRetiroChecklist();
+        applyRetiroFilterAndRender();
+        const buscaEdicao = document.getElementById('admin-edit-search');
+        if(buscaEdicao && buscaEdicao.value.trim()) renderAdminEditSearchResults();
+        fim();
+      }, err=>{ console.error(err); fim(); });
+    });
   } finally { setLoading(false); }
 }
 function adminFilteredLotes(){
-  let lista = adminAllLotes.filter(l => selectedRetiros.has(l.retiro || 'Sede'));
+  if(!adminTemFiltro()) return [];
+  let lista = selectedRetiros.size ? adminAllLotes.filter(l => selectedRetiros.has(l.retiro || 'Sede')) : adminAllLotes.slice();
   const tipo = document.getElementById('admin-periodo-tipo').value;
   if(tipo === 'intervalo'){
     const de = document.getElementById('admin-data-de').value;
@@ -5395,11 +5437,15 @@ function renderAdminFeed(lista){
    por senha simples antes de abrir a edição.
    ============================================================ */
 const SENHA_EDICAO_ADMIN = '369258';
-document.getElementById('admin-edit-search').addEventListener('input', renderAdminEditSearchResults);
+document.getElementById('admin-edit-search').addEventListener('input', async ()=>{
+  if(document.getElementById('admin-edit-search').value.trim()) await ensureAdminLoaded();
+  renderAdminEditSearchResults();
+});
 function renderAdminEditSearchResults(){
   const wrap = document.getElementById('admin-edit-search-results');
   const q = document.getElementById('admin-edit-search').value.trim().toLowerCase();
   if(!q){ wrap.innerHTML = ""; return; }
+  if(!adminScopeKey){ wrap.innerHTML = `<div class="empty-state" style="padding:16px 10px;">Selecione a fazenda acima para buscar.</div>`; return; }
   const lista = adminAllAnimals.filter(a =>
     String(a.id||"").toLowerCase().includes(q) ||
     String(a.ordem||"").toLowerCase().includes(q) ||
