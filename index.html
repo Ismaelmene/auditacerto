@@ -958,6 +958,40 @@ body.login-mode #app{background:var(--ink);}
           </div>
         </div>
 
+        <div class="review-card" style="margin-bottom:22px;border-color:var(--hide-dark);">
+          <div class="review-row"><span class="k" style="font-weight:900;color:var(--hide-dark);">🔢 Reorganizar ID novo em sequência</span></div>
+          <p class="page-sub" style="margin:6px 0 12px;">Escolha a fazenda/retiro, digite o ID em que a sequência deve <b>começar</b> e o ID em que deve <b>terminar</b>. O sistema pega os animais na ordem e renumera todos: 1º = ID inicial, 2º = inicial + 1, e assim por diante. Antes de gravar você vê tudo numa prévia.</p>
+          <div class="field">
+            <label>Fazenda</label>
+            <select id="seq-fazenda-select"></select>
+          </div>
+          <div class="field">
+            <label>Retiro</label>
+            <select id="seq-retiro-select"></select>
+          </div>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>Data de (opcional)</label><input type="date" id="seq-data-de"></div>
+            <div class="field" style="flex:1;"><label>Data até (opcional)</label><input type="date" id="seq-data-ate"></div>
+          </div>
+          <div class="field">
+            <label>Ordem dos animais</label>
+            <select id="seq-ordenar">
+              <option value="ordem">Data → Retiro → Ordem (#)</option>
+              <option value="criacao">Ordem em que foram lançados (hora do cadastro)</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>ID que começa</label><input type="text" id="seq-id-ini" inputmode="numeric" placeholder="ex: 12335"></div>
+            <div class="field" style="flex:1;"><label>ID que termina</label><input type="text" id="seq-id-fim" inputmode="numeric" placeholder="ex: 12528"></div>
+          </div>
+          <button class="btn btn-secondary" id="btn-seq-previa" style="margin-bottom:10px;">🔍 Ver prévia da sequência</button>
+          <div id="seq-resultado" class="hide">
+            <div id="seq-resumo" class="pasto-hint" style="margin-bottom:10px;"></div>
+            <div id="seq-lista" class="review-card" style="max-height:340px;overflow-y:auto;margin-bottom:10px;"></div>
+            <button class="btn btn-primary hide" id="btn-seq-aplicar">🔢 Aplicar sequência</button>
+          </div>
+        </div>
+
         <p class="page-sub" style="margin-top:-6px;">Importe uma planilha de animais já auditados de uma fazenda/retiro pra compilar no sistema. Duplicidade de ID é cruzada automaticamente pelo nome da fazenda.</p>
         <div class="field">
           <label>Fazenda</label>
@@ -4255,7 +4289,7 @@ document.getElementById('atab-visao').addEventListener('click', ()=> switchAdmin
 document.getElementById('atab-fazendas').addEventListener('click', ()=>{ switchAdminTab('fazendas'); renderAdminFazendasList(); });
 document.getElementById('atab-auditores').addEventListener('click', ()=>{ switchAdminTab('auditores'); renderAuditoresList(); });
 document.getElementById('atab-conflitos').addEventListener('click', ()=>{ switchAdminTab('conflitos'); renderAdminConflitosList(); });
-document.getElementById('atab-operacao').addEventListener('click', ()=>{ switchAdminTab('operacao'); renderOperacaoFazendaSelect(); renderExcluirManejoFazendaSelect(); renderTransfDataFazendaSelect(); });
+document.getElementById('atab-operacao').addEventListener('click', ()=>{ switchAdminTab('operacao'); renderOperacaoFazendaSelect(); renderExcluirManejoFazendaSelect(); renderTransfDataFazendaSelect(); renderSeqFazendaSelect(); });
 
 /* ============================================================
    EXCLUIR MANEJO DO DIA — apaga todos os animais de uma fazenda/
@@ -4544,6 +4578,191 @@ document.getElementById('btn-transf-aplicar').addEventListener('click', async ()
     console.error(e);
     toast(`Erro — ${feitos} de ${ordenados.length} foram transferidos. Busque de novo a data de origem pra conferir o que sobrou.`);
     transfReset();
+  }
+  finally { setLoading(false); }
+});
+
+/* ============================================================
+   REORGANIZAR ID NOVO EM SEQUÊNCIA — só admin. O admin digita o ID
+   inicial e o final; os animais do escopo (fazenda/retiro/datas) são
+   colocados em ordem e recebem inicial, inicial+1, ... Só aplica se
+   a quantidade de animais bater com o tamanho da sequência. Só muda
+   o campo "id" (+ updatedAt/updatedBy); idAntigo e o resto ficam.
+   ============================================================ */
+let seqPlano = null; // { farmGroupKey, itens:[{docId, ordem, retiro, data, de, para}], ... }
+function seqReset(){
+  seqPlano = null;
+  document.getElementById('seq-resultado').classList.add('hide');
+  document.getElementById('seq-lista').innerHTML = '';
+  document.getElementById('btn-seq-aplicar').classList.add('hide');
+}
+function renderSeqFazendaSelect(){
+  const sel = document.getElementById('seq-fazenda-select');
+  const porGrupo = {};
+  adminFazendas.forEach(f=>{ const key = f.farmGroupKey || f.id; if(!porGrupo[key]) porGrupo[key] = { nome:f.nome, key }; });
+  const opcoes = Object.values(porGrupo).sort((a,b)=>a.nome.localeCompare(b.nome));
+  sel.innerHTML = `<option value="">Selecione a fazenda...</option>` + opcoes.map(f=>`<option value="${transfEsc(f.key)}">${transfEsc(f.nome)}</option>`).join("");
+  sel.value = "";
+  ['seq-data-de','seq-data-ate','seq-id-ini','seq-id-fim'].forEach(id=>{ document.getElementById(id).value = ""; });
+  atualizarSeqRetiro();
+}
+function atualizarSeqRetiro(){
+  const val = document.getElementById('seq-fazenda-select').value;
+  const sel = document.getElementById('seq-retiro-select');
+  const retiros = adminFazendas.filter(f=>(f.farmGroupKey||f.id)===val);
+  sel.innerHTML = `<option value="__sel__">Selecione o retiro...</option>` +
+    (retiros.length>1 ? `<option value="__todos__">Todos os retiros da fazenda</option>` : '') +
+    retiros.map(r=>`<option value="${transfEsc(r.retiro||'')}">${transfEsc(r.retiro||'Sede')}</option>`).join("");
+  sel.value = "__sel__";
+  seqReset();
+}
+document.getElementById('seq-fazenda-select').addEventListener('change', atualizarSeqRetiro);
+['seq-retiro-select','seq-data-de','seq-data-ate','seq-ordenar','seq-id-ini','seq-id-fim'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', seqReset);
+  document.getElementById(id).addEventListener('input', seqReset);
+});
+
+document.getElementById('btn-seq-previa').addEventListener('click', async ()=>{
+  const farmGroupKey = document.getElementById('seq-fazenda-select').value;
+  const retiroVal = document.getElementById('seq-retiro-select').value;
+  const de = document.getElementById('seq-data-de').value;
+  const ate = document.getElementById('seq-data-ate').value;
+  const modo = document.getElementById('seq-ordenar').value;
+  const iniTxt = document.getElementById('seq-id-ini').value.trim();
+  const fimTxt = document.getElementById('seq-id-fim').value.trim();
+  if(!farmGroupKey){ toast('Selecione a fazenda.'); return; }
+  if(retiroVal === '__sel__'){ toast('Selecione o retiro.'); return; }
+  if(!/^\d+$/.test(iniTxt) || !/^\d+$/.test(fimTxt)){ toast('Digite o ID inicial e o final (só números).'); return; }
+  const ini = Number(iniTxt), fim = Number(fimTxt);
+  if(fim < ini){ toast('O ID final tem que ser maior que o inicial.'); return; }
+  if(de && ate && de > ate){ toast('A data inicial é maior que a final.'); return; }
+  const nomeF = document.getElementById('seq-fazenda-select').selectedOptions[0]?.textContent || '';
+  seqReset();
+  setLoading(true);
+  try{
+    const snap = await getSafe(db.collection('animais').where('farmGroupKey','==',farmGroupKey), 15000);
+    if(snap.uncertain){ toast('Não deu pra buscar agora (conexão instável) — tenta de novo.'); return; }
+    const todos = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
+    let escopo = todos.filter(a => retiroVal==='__todos__' || (a.retiro||'') === retiroVal);
+    if(de) escopo = escopo.filter(a => (a.dataTrabalho||'') >= de);
+    if(ate) escopo = escopo.filter(a => (a.dataTrabalho||'') <= ate);
+    const ms = a => (a.createdAt && a.createdAt.toMillis) ? a.createdAt.toMillis() : 0;
+    const num = a => Number(a.ordem)||0;
+    escopo.sort(modo==='criacao'
+      ? (a,b)=> ms(a)-ms(b) || num(a)-num(b)
+      : (a,b)=> String(a.dataTrabalho||'').localeCompare(String(b.dataTrabalho||'')) || String(a.retiro||'').localeCompare(String(b.retiro||'')) || num(a)-num(b));
+    const tamanho = fim - ini + 1;
+    const pad = (iniTxt.length > String(ini).length) ? iniTxt.length : 0; // preserva zeros à esquerda, se o ID inicial tiver
+    const fmt = n => pad ? String(n).padStart(pad,'0') : String(n);
+    const itens = escopo.map((a,i)=>({ docId:a.docId, ordem:a.ordem, retiro:a.retiro||'', data:a.dataTrabalho||'', de:String(a.id==null?'':a.id), para:fmt(ini+i), confirmado: !!(a.confirmado||a.loteId) }));
+    // IDs da faixa nova que já estão em animais de FORA do escopo (viraria duplicado)
+    const noEscopo = new Set(escopo.map(a=>a.docId));
+    const faixaNova = new Set(itens.map(it=>it.para));
+    const colisoes = todos.filter(a => !noEscopo.has(a.docId) && a.id!=null && faixaNova.has(String(a.id).trim()));
+    const mudam = itens.filter(it=>it.de !== it.para);
+    seqPlano = { farmGroupKey, nomeF, itens, mudam, tamanho, ini, fim, colisoes, bate: itens.length === tamanho, retiroVal };
+    const resumo = document.getElementById('seq-resumo');
+    const box = document.getElementById('seq-resultado');
+    const lista = document.getElementById('seq-lista');
+    let msg = `<b>${itens.length}</b> animal(is) no escopo · sequência <b>${fmt(ini)} → ${fmt(fim)}</b> tem <b>${tamanho}</b> número(s).`;
+    if(!itens.length){
+      msg += `<br>⚠ Nenhum animal encontrado nesse escopo.`;
+    } else if(itens.length !== tamanho){
+      const dif = itens.length - tamanho;
+      msg += `<br>⛔ <b>Não bate:</b> ${dif>0 ? `sobram ${dif} animal(is)` : `faltam ${-dif} animal(is)`} pra essa sequência. Ajuste o ID final (o certo seria <b>${fmt(ini+itens.length-1)}</b>), as datas ou o retiro. Nada será gravado enquanto não bater.`;
+    } else {
+      msg += `<br>✅ Bate certinho. <b>${mudam.length}</b> vão mudar de ID, <b>${itens.length-mudam.length}</b> já estão certos.`;
+    }
+    if(colisoes.length) msg += `<br>⚠ ${colisoes.length} animal(is) <b>fora</b> desse escopo já usam IDs dessa faixa (ficariam duplicados): ${colisoes.slice(0,6).map(a=>`${transfEsc(a.id)} (${transfEsc(a.retiro||'Sede')} #${transfEsc(a.ordem)})`).join(', ')}${colisoes.length>6?'…':''}.`;
+    resumo.innerHTML = msg;
+    lista.innerHTML = itens.map(it=>{
+      const mudou = it.de !== it.para;
+      return `<div class="review-row" style="padding:5px 0;${mudou?'':'opacity:.55;'}">
+        <span class="k" style="font-family:'IBM Plex Mono';font-size:12.5px;">${transfEsc(it.data?formatDataBR(it.data):'')} · ${transfEsc(it.retiro||'Sede')} · #${transfEsc(it.ordem)}</span>
+        <span class="v" style="font-family:'IBM Plex Mono';${mudou?'font-weight:800;':''}">${transfEsc(it.de||'—')} → <span style="color:${mudou?'var(--grass-deep)':'inherit'};">${transfEsc(it.para)}</span></span>
+      </div>`;
+    }).join("");
+    box.classList.remove('hide');
+    const btn = document.getElementById('btn-seq-aplicar');
+    if(seqPlano.bate && mudam.length) btn.classList.remove('hide'); else btn.classList.add('hide');
+    if(seqPlano.bate && !mudam.length) toast('Os IDs já estão nessa sequência — nada a corrigir.');
+  } catch(e){ console.error(e); toast('Erro ao montar a prévia.'); }
+  finally { setLoading(false); }
+});
+
+function seqBaixarBackup(plano){
+  try{
+    const linhas = ['docId;data;retiro;ordem;id_antes;id_depois'].concat(plano.mudam.map(it=>[it.docId,it.data,it.retiro,it.ordem,it.de,it.para].join(';')));
+    const blob = new Blob(['﻿'+linhas.join('\n')], { type:'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `backup_ids_antes_${plano.nomeF.replace(/[^a-z0-9]+/gi,'_')}_${todayISO()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  } catch(e){ console.warn('backup csv falhou', e); }
+}
+
+// depois de renumerar: conflitos de ID abertos cujos dois animais já têm IDs diferentes são fechados
+async function seqReavaliarConflitos(farmGroupKey){
+  try{
+    const snap = await getSafe(db.collection('conflitos').where('farmGroupKey','==',farmGroupKey).where('status','==','aberto'), 6000);
+    if(snap.uncertain) return;
+    for(const d of snap.docs){
+      const c = d.data();
+      if(c.campo !== 'id') continue;
+      const [ia, ib] = c.animalIds || [];
+      if(!ia || !ib) continue;
+      const [ra, rb] = await Promise.all([getSafe(db.collection('animais').doc(ia), 4000), getSafe(db.collection('animais').doc(ib), 4000)]);
+      if(ra.uncertain || rb.uncertain || !ra.exists || !rb.exists) continue;
+      if(String(ra.data().id||'').trim() !== String(rb.data().id||'').trim()){
+        await db.collection('conflitos').doc(d.id).update({
+          status:'resolvido', resolvedAt: firebase.firestore.Timestamp.now(), resolvedBy:'sistema',
+          explicacao:'Resolvido automaticamente — IDs reorganizados em sequência pelo administrador.', novoValor:null
+        }).catch(()=>{});
+      }
+    }
+  } catch(e){ console.warn('reavaliar conflitos', e); }
+}
+
+document.getElementById('btn-seq-aplicar').addEventListener('click', async ()=>{
+  const plano = seqPlano;
+  if(!plano || !plano.bate || !plano.mudam.length) return;
+  const qtdConf = plano.mudam.filter(it=>it.confirmado).length;
+  const msg = `Renumerar ${plano.mudam.length} animal(is) de "${plano.nomeF}":\n\n` +
+    `Sequência: ${plano.itens[0].para} → ${plano.itens[plano.itens.length-1].para} (${plano.itens.length} animais)\n\n` +
+    (plano.colisoes.length ? `⚠ ${plano.colisoes.length} animal(is) de FORA do escopo já usam IDs dessa faixa e ficarão duplicados.\n\n` : '') +
+    (qtdConf ? `Atenção: ${qtdConf} já estão conferidos/em lote — só o ID muda.\n\n` : '') +
+    `Vou baixar um arquivo de backup com os IDs de antes. Confirma?`;
+  if(!confirm(msg)) return;
+  const digitado = prompt('Pra confirmar, digite REORGANIZAR (tudo maiúsculo):');
+  if(digitado !== 'REORGANIZAR'){ toast('Cancelado — nada foi alterado.'); return; }
+  seqBaixarBackup(plano);
+  setLoading(true);
+  let feitos = 0;
+  try{
+    const agora = firebase.firestore.Timestamp.now();
+    for(let i=0;i<plano.mudam.length;i+=450){
+      const lote = plano.mudam.slice(i,i+450);
+      const batch = db.batch();
+      lote.forEach(it=> batch.update(db.collection('animais').doc(it.docId), { id:it.para, updatedAt:agora, updatedBy:currentUser.uid }));
+      await batch.commit();
+      feitos += lote.length;
+    }
+    plano.mudam.forEach(it=>{
+      const patch = { id:it.para, updatedAt:agora, updatedBy:currentUser.uid };
+      const iA = adminAllAnimals.findIndex(x=>x.docId===it.docId);
+      if(iA>-1) adminAllAnimals[iA] = { ...adminAllAnimals[iA], ...patch };
+      const iB = animals.findIndex(x=>x.docId===it.docId);
+      if(iB>-1) animals[iB] = { ...animals[iB], ...patch };
+    });
+    toast(`${feitos} ID(s) reorganizado(s) em sequência.`);
+    await seqReavaliarConflitos(plano.farmGroupKey);
+    seqReset();
+    if(adminScopeKey === plano.farmGroupKey && adminLoadedKey === adminScopeKey) await loadAdminScopedAnimals();
+  } catch(e){
+    console.error(e);
+    toast(`Erro — ${feitos} de ${plano.mudam.length} foram renumerados. Veja a prévia de novo pra conferir o que sobrou.`);
+    seqReset();
   }
   finally { setLoading(false); }
 });
