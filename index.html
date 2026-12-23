@@ -788,6 +788,14 @@ body.login-mode #app{background:var(--ink);}
         <div class="trw-card" style="grid-column:span 3;"><div class="trw-lh"><label>De qual retiro vem</label></div><input type="text" id="tra-rota-origem" placeholder="Ex: Santa Adélia" autocomplete="off"><div class="trw-sug" id="tra-rota-origem-sug"></div></div>
         <div class="trw-card" style="grid-column:span 3;"><div class="trw-lh"><label>Para qual retiro vai</label></div><input type="text" id="tra-rota-destino" placeholder="Ex: São Francisco" autocomplete="off"><div class="trw-sug" id="tra-rota-destino-sug"></div></div>
       </div>
+      <div class="review-card" style="margin-bottom:14px;padding:10px 12px;">
+        <div class="chip-lbl" style="margin:0 0 6px;">Já transferiu e esqueceu a rota? Aplique nos animais de uma data</div>
+        <div class="btn-row">
+          <div class="field" style="flex:1;margin:0;"><label>Data dos animais</label><input type="date" id="tra-sync-data"></div>
+          <button class="btn btn-secondary" id="btn-tra-sync" style="flex:1;align-self:flex-end;">🔄 Aplicar rota nessa data</button>
+        </div>
+        <div class="pasto-hint" id="tra-sync-info" style="margin-top:6px;"></div>
+      </div>
       <div class="btn-row" style="margin-bottom:14px;">
         <button class="btn btn-secondary sub-tab active" id="trtab-hoje">Hoje</button>
         <button class="btn btn-secondary sub-tab" id="trtab-anteriores">Anteriores</button>
@@ -5261,11 +5269,11 @@ function trExportPDF(lista, subtitulo){
   doc.setFont(undefined,'normal'); doc.setFontSize(9);
   doc.text(`${rows.length} animal(is)${subtitulo?` · ${subtitulo}`:''}`, 14, 21);
   // se todos seguem a mesma rota (de qual retiro → para qual retiro), destaca no topo do relatório
-  const rotas = Array.from(new Set(rows.map(r=> `${r['Retiro (origem)']||'—'} → ${r['Retiro (destino)']||'—'}`)));
+  const rotas = Array.from(new Set(rows.map(r=> `${r['Retiro (origem)']||'-'} para ${r['Retiro (destino)']||'-'}`)));
   let startY = 26;
-  if(rotas.length===1 && rotas[0] !== '— → —'){
+  if(rotas.length===1 && rotas[0] !== '- para -'){
     doc.setFontSize(12); doc.setFont(undefined,'bold');
-    doc.text(`Rota: ${rotas[0]}`, 14, 28);
+    doc.text(`Rota: de ${rotas[0]}`, 14, 28);
     doc.setFont(undefined,'normal'); doc.setFontSize(9);
     startY = 33;
   }
@@ -5389,12 +5397,48 @@ document.getElementById('screen-transferencia').addEventListener('click', e=>{
   document.getElementById('tra-rota-'+b.dataset.rota).value = b.dataset.v;
   trRotaSalvar(document.getElementById('tra-rota-origem').value.trim(), document.getElementById('tra-rota-destino').value.trim());
 });
+function trSyncInfo(){
+  const d = document.getElementById('tra-sync-data').value;
+  const el = document.getElementById('tra-sync-info');
+  if(!d){ el.textContent = 'Escolha a data.'; return; }
+  const dia = trAudLista.filter(r=>r.data===d);
+  const sem = dia.filter(r=>!r.retiroOrigem || !r.retiro).length;
+  el.textContent = `${dia.length} animal(is) em ${formatDataBR(d)} · ${sem} sem a rota completa (origem e destino).`;
+}
+async function trSyncAplicar(){
+  const d = document.getElementById('tra-sync-data').value;
+  if(!d){ toast('Escolha a data.'); return; }
+  const origem = document.getElementById('tra-rota-origem').value.trim();
+  const destino = document.getElementById('tra-rota-destino').value.trim();
+  if(!origem && !destino){ toast('Preencha os cards de retiro (de onde vem / para onde vai) primeiro.'); return; }
+  const alvo = trAudLista.filter(r=>r.data===d);
+  if(!alvo.length){ toast('Nenhum animal transferido nessa data.'); return; }
+  if(!confirm(`Aplicar nos ${alvo.length} animal(is) de ${formatDataBR(d)}:\n\nRetiro de origem: ${origem||'(não muda)'}\nRetiro de destino: ${destino||'(não muda)'}\n\nSó esses dois campos são alterados.`)) return;
+  const upd = {};
+  if(origem) upd.retiroOrigem = origem;
+  if(destino) upd.retiro = destino;
+  alvo.forEach(r=> Object.assign(r, upd));
+  trAudSalvarCache(); trAudRender(); trSyncInfo();
+  const batches = [];
+  for(let i=0;i<alvo.length;i+=450){
+    const b = db.batch();
+    alvo.slice(i,i+450).forEach(r=> b.update(db.collection('transferencias').doc(r.docId), upd));
+    batches.push(b.commit());
+  }
+  const res = await anTrConfirmar(Promise.all(batches), 8000);
+  toast(res==='ok' ? `Rota aplicada em ${alvo.length} animal(is).` : `Rota aplicada no aparelho em ${alvo.length} animal(is) — confirma no servidor quando a internet voltar.`);
+}
+document.getElementById('tra-sync-data').addEventListener('change', trSyncInfo);
+document.getElementById('tra-sync-data').addEventListener('input', trSyncInfo);
+document.getElementById('btn-tra-sync').addEventListener('click', trSyncAplicar);
 function renderTransfAuditor(){
   // mostra na hora o que já está no aparelho; atualiza em segundo plano quando tem sinal
   if(trAudListaFarm !== trAudKey()){ trAudLista = trAudLerCache(); trAudListaFarm = trAudKey(); }
+  const sd = document.getElementById('tra-sync-data'); if(!sd.value) sd.value = todayISO();
   trAudRender();
   trRotaRender();
-  trAudCarregar();
+  trSyncInfo();
+  trAudCarregar().then(trSyncInfo);
 }
 document.getElementById('btn-transferencia-back').addEventListener('click', ()=>{ goScreen('home'); renderHome(); });
 document.getElementById('trtab-hoje').addEventListener('click', ()=>{ trAudView='hoje'; trAudRender(); });
