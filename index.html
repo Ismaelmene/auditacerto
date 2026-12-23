@@ -795,6 +795,7 @@ body.login-mode #app{background:var(--ink);}
         <button class="btn btn-secondary sub-tab" id="atab-auditores">Auditores</button>
         <button class="btn btn-secondary sub-tab" id="atab-conflitos">Conflitos</button>
         <button class="btn btn-secondary sub-tab" id="atab-operacao">Adicionar operação</button>
+        <button class="btn btn-secondary sub-tab" id="atab-transferencias">Transferência de animais</button>
       </div>
 
       <!-- VISÃO GERAL -->
@@ -894,6 +895,49 @@ body.login-mode #app{background:var(--ink);}
       </div>
 
       <!-- ADICIONAR OPERAÇÃO -->
+      <!-- TRANSFERÊNCIA DE ANIMAIS (registro à parte — não entra nos números da auditoria) -->
+      <div id="admin-transferencias-view" class="hide">
+        <div class="review-card" style="margin-bottom:18px;border-color:var(--hide-dark);">
+          <div class="review-row"><span class="k" style="font-weight:900;color:var(--hide-dark);">🚚 Registrar transferência</span></div>
+          <p class="page-sub" style="margin:6px 0 12px;">Registro separado: esses animais <b>não somam</b> nos números da auditoria. Digite o número do animal (pode colar vários, separados por vírgula, espaço ou linha), pra onde vai, o lote, o retiro e o pasto.</p>
+          <div class="field">
+            <label>Número do animal (um ou vários)</label>
+            <textarea id="antr-numeros" rows="3" placeholder="ex: 12671, 12672, 12673" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-family:'IBM Plex Mono';font-size:15px;background:var(--white);"></textarea>
+          </div>
+          <div class="field">
+            <label>Para onde vai</label>
+            <input type="text" id="antr-destino" placeholder="ex: Fazenda Santa Luzia">
+          </div>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>Lote</label><input type="text" id="antr-lote" placeholder="ex: Lote 3"></div>
+            <div class="field" style="flex:1;"><label>Retiro</label><input type="text" id="antr-retiro" list="antr-retiros-sugestao" placeholder="ex: Planeta"></div>
+          </div>
+          <datalist id="antr-retiros-sugestao"></datalist>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>Pasto</label><input type="text" id="antr-pasto" placeholder="ex: Pasto da Sede"></div>
+            <div class="field" style="flex:1;"><label>Data</label><input type="date" id="antr-data"></div>
+          </div>
+          <div id="antr-previa" class="pasto-hint" style="margin-bottom:10px;">Nenhum número digitado ainda.</div>
+          <button class="btn btn-primary" id="btn-antr-registrar">➕ Registrar transferência</button>
+        </div>
+
+        <div class="section-title" style="margin-top:4px;">Transferências registradas</div>
+        <div class="field">
+          <label>Buscar (número, destino, lote, retiro ou pasto)</label>
+          <input type="text" id="antr-busca" placeholder="Buscar...">
+        </div>
+        <div class="btn-row">
+          <div class="field" style="flex:1;"><label>Data de</label><input type="date" id="antr-filtro-de"></div>
+          <div class="field" style="flex:1;"><label>Data até</label><input type="date" id="antr-filtro-ate"></div>
+        </div>
+        <div class="btn-row" style="margin:6px 0 12px;">
+          <button class="btn btn-secondary" id="btn-antr-excel">⬇ Excel</button>
+          <button class="btn btn-secondary" id="btn-antr-pdf">⬇ PDF</button>
+        </div>
+        <div id="antr-contador" class="pasto-hint" style="margin-bottom:10px;"></div>
+        <div id="antr-lista"></div>
+      </div>
+
       <div id="admin-operacao-view" class="hide">
         <div class="review-card" style="margin-bottom:22px;border-color:var(--alert);">
           <div class="review-row"><span class="k" style="font-weight:900;color:var(--alert);">🗑 Excluir manejo do dia</span></div>
@@ -977,7 +1021,7 @@ body.login-mode #app{background:var(--ink);}
             <label>Ordem dos animais</label>
             <select id="seq-ordenar">
               <option value="ordem">Data → Retiro → Ordem (#)</option>
-              <option value="criacao">Ordem em que foram lançados (hora do cadastro)</option>
+              <option value="criacao">Hora do cadastro (pode diferir da Ordem # do PDF)</option>
             </select>
           </div>
           <div class="btn-row">
@@ -989,6 +1033,37 @@ body.login-mode #app{background:var(--ink);}
             <div id="seq-resumo" class="pasto-hint" style="margin-bottom:10px;"></div>
             <div id="seq-lista" class="review-card" style="max-height:340px;overflow-y:auto;margin-bottom:10px;"></div>
             <button class="btn btn-primary hide" id="btn-seq-aplicar">🔢 Aplicar sequência</button>
+          </div>
+        </div>
+
+        <div class="review-card" style="margin-bottom:22px;border-color:var(--hide-dark);">
+          <div class="review-row"><span class="k" style="font-weight:900;color:var(--hide-dark);">#️⃣ Reorganizar Ordem (#) do dia</span></div>
+          <p class="page-sub" style="margin:6px 0 12px;">Escolha fazenda, retiro e a data. Opcionalmente informe a faixa de ordem atual (ex: do nº 170 até o 300). O sistema pega esses animais na ordem em que estão e renumera a coluna <b>Ordem (#)</b> a partir do número que você escolher (normalmente 1). O ID e o resto do cadastro não mudam.</p>
+          <div class="field">
+            <label>Fazenda</label>
+            <select id="ord-fazenda-select"></select>
+          </div>
+          <div class="field">
+            <label>Retiro</label>
+            <select id="ord-retiro-select"></select>
+          </div>
+          <div class="field">
+            <label>Data do manejo</label>
+            <input type="date" id="ord-data">
+          </div>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>Da ordem nº (opcional)</label><input type="number" id="ord-de" inputmode="numeric" placeholder="ex: 170"></div>
+            <div class="field" style="flex:1;"><label>Até a ordem nº (opcional)</label><input type="number" id="ord-ate" inputmode="numeric" placeholder="ex: 300"></div>
+          </div>
+          <div class="field">
+            <label>Começar a numerar em</label>
+            <input type="number" id="ord-inicio" inputmode="numeric" value="1" min="1">
+          </div>
+          <button class="btn btn-secondary" id="btn-ord-previa" style="margin-bottom:10px;">🔍 Ver prévia da ordem</button>
+          <div id="ord-resultado" class="hide">
+            <div id="ord-resumo" class="pasto-hint" style="margin-bottom:10px;"></div>
+            <div id="ord-lista" class="review-card" style="max-height:340px;overflow-y:auto;margin-bottom:10px;"></div>
+            <button class="btn btn-primary hide" id="btn-ord-aplicar">#️⃣ Aplicar nova ordem</button>
           </div>
         </div>
 
@@ -4279,17 +4354,19 @@ function switchAdminTab(which){
   document.getElementById('admin-auditores-view').classList.toggle('hide', which!=='auditores');
   document.getElementById('admin-conflitos-view').classList.toggle('hide', which!=='conflitos');
   document.getElementById('admin-operacao-view').classList.toggle('hide', which!=='operacao');
+  document.getElementById('admin-transferencias-view').classList.toggle('hide', which!=='transferencias');
   document.getElementById('atab-visao').classList.toggle('active', which==='visao');
   document.getElementById('atab-fazendas').classList.toggle('active', which==='fazendas');
   document.getElementById('atab-auditores').classList.toggle('active', which==='auditores');
   document.getElementById('atab-conflitos').classList.toggle('active', which==='conflitos');
   document.getElementById('atab-operacao').classList.toggle('active', which==='operacao');
+  document.getElementById('atab-transferencias').classList.toggle('active', which==='transferencias');
 }
 document.getElementById('atab-visao').addEventListener('click', ()=> switchAdminTab('visao'));
 document.getElementById('atab-fazendas').addEventListener('click', ()=>{ switchAdminTab('fazendas'); renderAdminFazendasList(); });
 document.getElementById('atab-auditores').addEventListener('click', ()=>{ switchAdminTab('auditores'); renderAuditoresList(); });
 document.getElementById('atab-conflitos').addEventListener('click', ()=>{ switchAdminTab('conflitos'); renderAdminConflitosList(); });
-document.getElementById('atab-operacao').addEventListener('click', ()=>{ switchAdminTab('operacao'); renderOperacaoFazendaSelect(); renderExcluirManejoFazendaSelect(); renderTransfDataFazendaSelect(); renderSeqFazendaSelect(); });
+document.getElementById('atab-operacao').addEventListener('click', ()=>{ switchAdminTab('operacao'); renderOperacaoFazendaSelect(); renderExcluirManejoFazendaSelect(); renderTransfDataFazendaSelect(); renderSeqFazendaSelect(); renderOrdFazendaSelect(); });
 
 /* ============================================================
    EXCLUIR MANEJO DO DIA — apaga todos os animais de uma fazenda/
@@ -4651,6 +4728,9 @@ document.getElementById('btn-seq-previa').addEventListener('click', async ()=>{
     escopo.sort(modo==='criacao'
       ? (a,b)=> ms(a)-ms(b) || num(a)-num(b)
       : (a,b)=> String(a.dataTrabalho||'').localeCompare(String(b.dataTrabalho||'')) || String(a.retiro||'').localeCompare(String(b.retiro||'')) || num(a)-num(b));
+    // a Ordem (#) é a que sai no PDF/Excel; compara com a ordem escolhida pra avisar se divergem
+    const porOrdemNum = escopo.slice().sort((a,b)=> String(a.dataTrabalho||'').localeCompare(String(b.dataTrabalho||'')) || String(a.retiro||'').localeCompare(String(b.retiro||'')) || num(a)-num(b));
+    const foraDaOrdemNum = escopo.reduce((n,a,i)=> n + (a.docId !== porOrdemNum[i].docId ? 1 : 0), 0);
     const tamanho = fim - ini + 1;
     const pad = (iniTxt.length > String(ini).length) ? iniTxt.length : 0; // preserva zeros à esquerda, se o ID inicial tiver
     const fmt = n => pad ? String(n).padStart(pad,'0') : String(n);
@@ -4673,6 +4753,7 @@ document.getElementById('btn-seq-previa').addEventListener('click', async ()=>{
     } else {
       msg += `<br>✅ Bate certinho. <b>${mudam.length}</b> vão mudar de ID, <b>${itens.length-mudam.length}</b> já estão certos.`;
     }
+    if(foraDaOrdemNum) msg += `<br>⚠ Com essa ordenação, <b>${foraDaOrdemNum}</b> animal(is) ficam numa posição diferente da <b>Ordem (#)</b> que aparece no PDF/Excel. Se quer o ID seguindo o # do PDF, escolha "Data → Retiro → Ordem (#)".`;
     if(colisoes.length) msg += `<br>⚠ ${colisoes.length} animal(is) <b>fora</b> desse escopo já usam IDs dessa faixa (ficariam duplicados): ${colisoes.slice(0,6).map(a=>`${transfEsc(a.id)} (${transfEsc(a.retiro||'Sede')} #${transfEsc(a.ordem)})`).join(', ')}${colisoes.length>6?'…':''}.`;
     resumo.innerHTML = msg;
     lista.innerHTML = itens.map(it=>{
@@ -4765,6 +4846,309 @@ document.getElementById('btn-seq-aplicar').addEventListener('click', async ()=>{
     seqReset();
   }
   finally { setLoading(false); }
+});
+
+/* ============================================================
+   REORGANIZAR ORDEM (#) — só admin. Escopo: fazenda + retiro + data
+   (a ordem é por retiro e por dia), com faixa de ordem opcional.
+   Os animais são lidos na ordem atual e renumerados a partir do nº
+   escolhido. Só muda o campo "ordem" (+ updatedAt/updatedBy).
+   ============================================================ */
+let ordPlano = null;
+function ordReset(){
+  ordPlano = null;
+  document.getElementById('ord-resultado').classList.add('hide');
+  document.getElementById('ord-lista').innerHTML = '';
+  document.getElementById('btn-ord-aplicar').classList.add('hide');
+}
+function renderOrdFazendaSelect(){
+  const sel = document.getElementById('ord-fazenda-select');
+  const porGrupo = {};
+  adminFazendas.forEach(f=>{ const key = f.farmGroupKey || f.id; if(!porGrupo[key]) porGrupo[key] = { nome:f.nome, key }; });
+  const opcoes = Object.values(porGrupo).sort((a,b)=>a.nome.localeCompare(b.nome));
+  sel.innerHTML = `<option value="">Selecione a fazenda...</option>` + opcoes.map(f=>`<option value="${transfEsc(f.key)}">${transfEsc(f.nome)}</option>`).join("");
+  sel.value = "";
+  ['ord-data','ord-de','ord-ate'].forEach(id=>{ document.getElementById(id).value = ""; });
+  document.getElementById('ord-inicio').value = "1";
+  atualizarOrdRetiro();
+}
+function atualizarOrdRetiro(){
+  const val = document.getElementById('ord-fazenda-select').value;
+  const sel = document.getElementById('ord-retiro-select');
+  const retiros = adminFazendas.filter(f=>(f.farmGroupKey||f.id)===val);
+  sel.innerHTML = `<option value="__sel__">Selecione o retiro...</option>` + retiros.map(r=>`<option value="${transfEsc(r.retiro||'')}">${transfEsc(r.retiro||'Sede')}</option>`).join("");
+  sel.value = "__sel__";
+  ordReset();
+}
+document.getElementById('ord-fazenda-select').addEventListener('change', atualizarOrdRetiro);
+['ord-retiro-select','ord-data','ord-de','ord-ate','ord-inicio'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', ordReset);
+  document.getElementById(id).addEventListener('input', ordReset);
+});
+
+document.getElementById('btn-ord-previa').addEventListener('click', async ()=>{
+  const farmGroupKey = document.getElementById('ord-fazenda-select').value;
+  const retiroVal = document.getElementById('ord-retiro-select').value;
+  const data = document.getElementById('ord-data').value;
+  const deRaw = document.getElementById('ord-de').value, ateRaw = document.getElementById('ord-ate').value;
+  const inicio = parseInt(document.getElementById('ord-inicio').value, 10);
+  if(!farmGroupKey){ toast('Selecione a fazenda.'); return; }
+  if(retiroVal === '__sel__'){ toast('Selecione o retiro.'); return; }
+  if(!data){ toast('Selecione a data do manejo.'); return; }
+  if(!(inicio >= 1)){ toast('Informe o número em que a ordem começa (ex: 1).'); return; }
+  const de = deRaw!=='' ? Number(deRaw) : null, ate = ateRaw!=='' ? Number(ateRaw) : null;
+  if(de!==null && ate!==null && de > ate){ toast('"Da ordem" é maior que "Até a ordem".'); return; }
+  const nomeF = document.getElementById('ord-fazenda-select').selectedOptions[0]?.textContent || '';
+  ordReset();
+  setLoading(true);
+  try{
+    const snap = await getSafe(db.collection('animais').where('farmGroupKey','==',farmGroupKey).where('dataTrabalho','==',data), 10000);
+    if(snap.uncertain){ toast('Não deu pra buscar agora (conexão instável) — tenta de novo.'); return; }
+    const doDia = snap.docs.map(d=>({ docId:d.id, ...d.data() })).filter(a => (a.retiro||'') === retiroVal);
+    const num = a => Number(a.ordem)||0;
+    const ms = a => (a.createdAt && a.createdAt.toMillis) ? a.createdAt.toMillis() : 0;
+    const escopo = doDia.filter(a => (de===null || num(a) >= de) && (ate===null || num(a) <= ate)).sort((a,b)=> num(a)-num(b) || ms(a)-ms(b));
+    const itens = escopo.map((a,i)=>({ docId:a.docId, id:a.id, de:num(a), para:inicio+i, confirmado: !!(a.confirmado||a.loteId) }));
+    const noEscopo = new Set(escopo.map(a=>a.docId));
+    const faixaNova = new Set(itens.map(it=>it.para));
+    const colisoes = doDia.filter(a => !noEscopo.has(a.docId) && faixaNova.has(num(a)));
+    const mudam = itens.filter(it=>it.de !== it.para);
+    ordPlano = { farmGroupKey, nomeF, retiroVal, data, itens, mudam, colisoes };
+    const nomeRetiro = retiroVal || 'Sede';
+    let msg = `<b>${itens.length}</b> animal(is) em ${transfEsc(nomeRetiro)} · ${formatDataBR(data)}${(de!==null||ate!==null)?` (ordem ${de!==null?de:'início'} → ${ate!==null?ate:'fim'})`:''}. Nova numeração: <b>${inicio} → ${inicio+Math.max(itens.length-1,0)}</b>.`;
+    let podeAplicar = false;
+    if(!itens.length) msg += `<br>⚠ Nenhum animal encontrado nesse escopo.`;
+    else if(colisoes.length) msg += `<br>⛔ ${colisoes.length} animal(is) do mesmo dia/retiro, <b>fora</b> da faixa, já usam números dessa nova numeração (ex: #${colisoes.slice(0,6).map(a=>num(a)).join(', #')}). Ficaria ordem repetida — mude o "Começar a numerar em" ou a faixa. Nada será gravado.`;
+    else if(!mudam.length) msg += `<br>✅ A ordem já está assim — nada a corrigir.`;
+    else { msg += `<br>✅ <b>${mudam.length}</b> vão mudar de número, <b>${itens.length-mudam.length}</b> já estão certos.`; podeAplicar = true; }
+    document.getElementById('ord-resumo').innerHTML = msg;
+    document.getElementById('ord-lista').innerHTML = itens.map(it=>{
+      const mudou = it.de !== it.para;
+      return `<div class="review-row" style="padding:5px 0;${mudou?'':'opacity:.55;'}">
+        <span class="k" style="font-family:'IBM Plex Mono';font-size:12.5px;">ID ${transfEsc(it.id||'—')}</span>
+        <span class="v" style="font-family:'IBM Plex Mono';${mudou?'font-weight:800;':''}">#${it.de} → <span style="color:${mudou?'var(--grass-deep)':'inherit'};">#${it.para}</span></span>
+      </div>`;
+    }).join("");
+    document.getElementById('ord-resultado').classList.remove('hide');
+    const btn = document.getElementById('btn-ord-aplicar');
+    if(podeAplicar) btn.classList.remove('hide'); else btn.classList.add('hide');
+  } catch(e){ console.error(e); toast('Erro ao montar a prévia.'); }
+  finally { setLoading(false); }
+});
+
+document.getElementById('btn-ord-aplicar').addEventListener('click', async ()=>{
+  const plano = ordPlano;
+  if(!plano || !plano.mudam.length || plano.colisoes.length) return;
+  const qtdConf = plano.mudam.filter(it=>it.confirmado).length;
+  const msg = `Renumerar a Ordem (#) de ${plano.mudam.length} animal(is) de "${plano.nomeF}" / retiro "${plano.retiroVal||'Sede'}" em ${formatDataBR(plano.data)}:\n\n` +
+    `#${plano.itens[0].de} → #${plano.itens[0].para} ... #${plano.itens[plano.itens.length-1].de} → #${plano.itens[plano.itens.length-1].para}\n\n` +
+    (qtdConf ? `Atenção: ${qtdConf} já estão conferidos/em lote — só o nº de ordem muda.\n\n` : '') +
+    `Vou baixar um backup com as ordens de antes. Confirma?`;
+  if(!confirm(msg)) return;
+  const digitado = prompt('Pra confirmar, digite ORDENAR (tudo maiúsculo):');
+  if(digitado !== 'ORDENAR'){ toast('Cancelado — nada foi alterado.'); return; }
+  try{
+    const linhas = ['docId;data;retiro;id;ordem_antes;ordem_depois'].concat(plano.mudam.map(it=>[it.docId,plano.data,plano.retiroVal,it.id,it.de,it.para].join(';')));
+    const blob = new Blob(['﻿'+linhas.join('\n')], { type:'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `backup_ordem_antes_${plano.nomeF.replace(/[^a-z0-9]+/gi,'_')}_${plano.data}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  } catch(e){ console.warn('backup csv falhou', e); }
+  setLoading(true);
+  let feitos = 0;
+  try{
+    const agora = firebase.firestore.Timestamp.now();
+    for(let i=0;i<plano.mudam.length;i+=450){
+      const lote = plano.mudam.slice(i,i+450);
+      const batch = db.batch();
+      lote.forEach(it=> batch.update(db.collection('animais').doc(it.docId), { ordem:it.para, updatedAt:agora, updatedBy:currentUser.uid }));
+      await batch.commit();
+      feitos += lote.length;
+    }
+    plano.mudam.forEach(it=>{
+      const patch = { ordem:it.para, updatedAt:agora, updatedBy:currentUser.uid };
+      const iA = adminAllAnimals.findIndex(x=>x.docId===it.docId);
+      if(iA>-1) adminAllAnimals[iA] = { ...adminAllAnimals[iA], ...patch };
+      const iB = animals.findIndex(x=>x.docId===it.docId);
+      if(iB>-1) animals[iB] = { ...animals[iB], ...patch };
+    });
+    toast(`${feitos} ordem(ns) reorganizada(s).`);
+    ordReset();
+    if(adminScopeKey === plano.farmGroupKey && adminLoadedKey === adminScopeKey) await loadAdminScopedAnimals();
+  } catch(e){
+    console.error(e);
+    toast(`Erro — ${feitos} de ${plano.mudam.length} foram renumerados. Veja a prévia de novo pra conferir o que sobrou.`);
+    ordReset();
+  }
+  finally { setLoading(false); }
+});
+
+/* ============================================================
+   TRANSFERÊNCIA DE ANIMAIS — só admin. Registro à parte (coleção
+   "transferencias"): número do animal, pra onde vai, lote, retiro e
+   pasto. NÃO mexe na coleção "animais" nem nos números da auditoria.
+   Só exporta em Excel e PDF.
+   ============================================================ */
+let anTrLista = [];
+function anTrParseNumeros(txt){
+  const vistos = new Set(), out = [];
+  String(txt||'').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean).forEach(n=>{ if(!vistos.has(n)){ vistos.add(n); out.push(n); } });
+  return out;
+}
+function anTrAtualizarPrevia(){
+  const nums = anTrParseNumeros(document.getElementById('antr-numeros').value);
+  document.getElementById('antr-previa').textContent = nums.length ? `${nums.length} animal(is): ${nums.slice(0,12).join(', ')}${nums.length>12?'…':''}` : 'Nenhum número digitado ainda.';
+}
+document.getElementById('antr-numeros').addEventListener('input', anTrAtualizarPrevia);
+const anTrTs = r => (r.createdAt && r.createdAt.toMillis) ? r.createdAt.toMillis() : 0;
+function anTrFiltrada(){
+  const q = document.getElementById('antr-busca').value.trim().toLowerCase();
+  const de = document.getElementById('antr-filtro-de').value, ate = document.getElementById('antr-filtro-ate').value;
+  return anTrLista.filter(r=>{
+    if(de && (r.data||'') < de) return false;
+    if(ate && (r.data||'') > ate) return false;
+    if(!q) return true;
+    return [r.numero,r.paraOnde,r.lote,r.retiro,r.pasto].some(v=>String(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=> String(b.data||'').localeCompare(String(a.data||'')) || anTrTs(b)-anTrTs(a));
+}
+function anTrRender(){
+  const lista = anTrFiltrada();
+  document.getElementById('antr-contador').textContent = anTrLista.length
+    ? `${lista.length} de ${anTrLista.length} transferência(s) · registro à parte, não soma na auditoria`
+    : 'Nenhuma transferência registrada ainda.';
+  const wrap = document.getElementById('antr-lista');
+  if(!lista.length){ wrap.innerHTML = anTrLista.length ? `<div class="empty-state">Nada encontrado com esse filtro.</div>` : ''; return; }
+  wrap.innerHTML = lista.slice(0, 300).map(r=>`
+    <div class="review-card" style="margin-bottom:8px;padding:10px 12px;">
+      <div class="review-row"><span class="k" style="font-family:'IBM Plex Mono';font-weight:900;font-size:15px;">Nº ${transfEsc(r.numero)}</span><span class="v">${transfEsc(formatDataBR(r.data))}</span></div>
+      <div class="review-row"><span class="k">Para onde</span><span class="v">${transfEsc(r.paraOnde||'—')}</span></div>
+      <div class="review-row"><span class="k">Lote · Retiro</span><span class="v">${transfEsc(r.lote||'—')} · ${transfEsc(r.retiro||'—')}</span></div>
+      <div class="review-row"><span class="k">Pasto</span><span class="v">${transfEsc(r.pasto||'—')}</span></div>
+      <div style="text-align:right;margin-top:4px;"><button class="btn btn-secondary" data-antr-del="${transfEsc(r.docId)}" style="padding:5px 12px;font-size:12px;color:var(--alert);border-color:var(--alert);">Excluir</button></div>
+    </div>`).join("") + (lista.length>300 ? `<div class="pasto-hint">Mostrando as 300 mais recentes — a exportação leva todas (${lista.length}).</div>` : '');
+}
+async function anTrCarregar(){
+  setLoading(true);
+  try{
+    const snap = await getSafe(db.collection('transferencias'), 10000);
+    if(snap.uncertain){ toast('Não deu pra carregar agora (conexão instável) — tenta de novo.'); }
+    else anTrLista = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
+  } catch(e){ console.error(e); toast('Erro ao carregar as transferências.'); }
+  finally { setLoading(false); }
+  anTrRender();
+}
+function anTrAbrir(){
+  switchAdminTab('transferencias');
+  if(!document.getElementById('antr-data').value) document.getElementById('antr-data').value = todayISO();
+  const sug = Array.from(new Set(adminFazendas.map(f=>f.retiro||'Sede')));
+  document.getElementById('antr-retiros-sugestao').innerHTML = sug.map(r=>`<option value="${transfEsc(r)}">`).join("");
+  anTrAtualizarPrevia();
+  anTrCarregar();
+}
+document.getElementById('atab-transferencias').addEventListener('click', anTrAbrir);
+['antr-busca','antr-filtro-de','antr-filtro-ate'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', anTrRender);
+  document.getElementById(id).addEventListener('change', anTrRender);
+});
+
+document.getElementById('btn-antr-registrar').addEventListener('click', async ()=>{
+  const nums = anTrParseNumeros(document.getElementById('antr-numeros').value);
+  const paraOnde = document.getElementById('antr-destino').value.trim();
+  const lote = document.getElementById('antr-lote').value.trim();
+  const retiro = document.getElementById('antr-retiro').value.trim();
+  const pasto = document.getElementById('antr-pasto').value.trim();
+  const data = document.getElementById('antr-data').value || todayISO();
+  if(!nums.length){ toast('Digite pelo menos um número de animal.'); return; }
+  if(!paraOnde){ toast('Informe pra onde os animais vão.'); return; }
+  const jaTem = nums.filter(n => anTrLista.some(r => String(r.numero).trim() === n));
+  if(jaTem.length && !confirm(`${jaTem.length} número(s) já têm transferência registrada (${jaTem.slice(0,8).join(', ')}${jaTem.length>8?'…':''}).\n\nRegistrar de novo mesmo assim?`)) return;
+  setLoading(true);
+  let feitos = 0;
+  try{
+    const agora = firebase.firestore.Timestamp.now();
+    for(let i=0;i<nums.length;i+=450){
+      const lote_ = nums.slice(i,i+450);
+      const batch = db.batch();
+      lote_.forEach((n,k)=>{
+        // createdAt com pequeno deslocamento pra manter a ordem digitada
+        const ts = firebase.firestore.Timestamp.fromMillis ? firebase.firestore.Timestamp.fromMillis(agora.toMillis() + i + k) : agora;
+        batch.set(db.collection('transferencias').doc(), { numero:n, paraOnde, lote, retiro, pasto, data, createdAt:ts, createdBy:currentUser.uid, createdByEmail:currentUser.email||'' });
+      });
+      await batch.commit();
+      feitos += lote_.length;
+    }
+    toast(`${feitos} transferência(s) registrada(s).`);
+    document.getElementById('antr-numeros').value = '';
+    anTrAtualizarPrevia();
+    await anTrCarregar();
+  } catch(e){
+    console.error(e);
+    toast(`Erro — ${feitos} de ${nums.length} foram registrados. Confira a lista antes de tentar de novo.`);
+    await anTrCarregar();
+  }
+  finally { setLoading(false); }
+});
+
+document.getElementById('antr-lista').addEventListener('click', async e=>{
+  const btn = e.target.closest('[data-antr-del]');
+  if(!btn) return;
+  const docId = btn.dataset.antrDel;
+  const r = anTrLista.find(x=>x.docId===docId);
+  if(!r) return;
+  if(!confirm(`Excluir a transferência do animal ${r.numero} (para ${r.paraOnde||'—'})?`)) return;
+  setLoading(true);
+  try{
+    await db.collection('transferencias').doc(docId).delete();
+    anTrLista = anTrLista.filter(x=>x.docId!==docId);
+    toast('Transferência excluída.');
+    anTrRender();
+  } catch(err){ console.error(err); toast('Erro ao excluir.'); }
+  finally { setLoading(false); }
+});
+
+function anTrLinhasExport(){
+  // exporta na ordem em que foram lançados (data, depois ordem de digitação)
+  return anTrFiltrada().slice().sort((a,b)=> String(a.data||'').localeCompare(String(b.data||'')) || anTrTs(a)-anTrTs(b))
+    .map(r=>({ 'Número':r.numero, 'Para onde':r.paraOnde||'', 'Lote':r.lote||'', 'Retiro':r.retiro||'', 'Pasto':r.pasto||'', 'Data':formatDataBR(r.data) }));
+}
+document.getElementById('btn-antr-excel').addEventListener('click', ()=>{
+  const rows = anTrLinhasExport();
+  if(!rows.length){ toast('Nenhuma transferência para exportar.'); return; }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:12},{wch:30},{wch:16},{wch:18},{wch:22},{wch:12}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Transferências');
+  XLSX.writeFile(wb, `transferencia-de-animais-${todayISO()}.xlsx`);
+});
+document.getElementById('btn-antr-pdf').addEventListener('click', ()=>{
+  const rows = anTrLinhasExport();
+  if(!rows.length){ toast('Nenhuma transferência para exportar.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape' });
+  doc.setFontSize(15); doc.setFont(undefined,'bold');
+  doc.text('Transferência de animais', 14, 15);
+  doc.setFont(undefined,'normal'); doc.setFontSize(9);
+  const de = document.getElementById('antr-filtro-de').value, ate = document.getElementById('antr-filtro-ate').value;
+  doc.text(`${rows.length} animal(is)${(de||ate)?` · período ${de?formatDataBR(de):'início'} a ${ate?formatDataBR(ate):'hoje'}`:''}`, 14, 21);
+  doc.autoTable({
+    startY: 26,
+    head: [Object.keys(rows[0])],
+    body: rows.map(r=>Object.values(r)),
+    styles: { fontSize: 9, cellPadding: 2.4 },
+    headStyles: { fillColor:[24,38,25], textColor:255, fontStyle:'bold' },
+    alternateRowStyles: { fillColor:[246,242,230] },
+    margin: { left:14, right:14, bottom:16 }
+  });
+  const n = doc.getNumberOfPages(), pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setTextColor(120,120,120); doc.setFont(undefined,'normal');
+    doc.text('AIMEX SOFTWARE AGRO', pw/2, ph-7, { align:'center' });
+    doc.text(`Página ${i} de ${n}`, pw-14, ph-7, { align:'right' });
+  }
+  doc.save(`transferencia-de-animais-${todayISO()}.pdf`);
 });
 
 function renderOperacaoFazendaSelect(){
