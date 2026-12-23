@@ -1354,6 +1354,32 @@ body.login-mode #app{background:var(--ink);}
   </div>
 
   <!-- ============ MODAL: EDIÇÃO RÁPIDA (auditor — últimos cadastrados) ============ -->
+  <div id="modal-tr-edit" class="modal-overlay hide">
+    <div class="modal-card" style="max-height:88vh;overflow-y:auto;">
+      <h1 class="page-title" style="margin-top:0;">Editar transferência</h1>
+      <p class="page-sub" id="tre-sub">—</p>
+      <div class="field"><label>Número do animal</label><input type="text" id="tre-numero" autocomplete="off"></div>
+      <div class="btn-row">
+        <div class="field" style="flex:1;"><label>Lote origem</label><input type="text" id="tre-lote-origem" autocomplete="off"></div>
+        <div class="field" style="flex:1;"><label>Pasto origem</label><input type="text" id="tre-pasto-origem" autocomplete="off"></div>
+      </div>
+      <div class="btn-row">
+        <div class="field" style="flex:1;"><label>Retiro origem</label><input type="text" id="tre-retiro-origem" autocomplete="off"></div>
+        <div class="field" style="flex:1;"><label>Retiro destino</label><input type="text" id="tre-retiro" autocomplete="off"></div>
+      </div>
+      <div class="btn-row">
+        <div class="field" style="flex:1;"><label>Lote destino</label><input type="text" id="tre-lote" autocomplete="off"></div>
+        <div class="field" style="flex:1;"><label>Pasto destino</label><input type="text" id="tre-pasto" autocomplete="off"></div>
+      </div>
+      <div class="field"><label>Para onde vai (fazenda/local)</label><input type="text" id="tre-destino" autocomplete="off"></div>
+      <div class="field"><label>Data</label><input type="date" id="tre-data"></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btn-tre-cancel">Cancelar</button>
+        <button class="btn btn-primary" id="btn-tre-save">💾 Salvar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-quick-edit" class="modal-overlay hide">
     <div class="modal-card" style="max-height:85vh;overflow-y:auto;">
       <h1 class="page-title" style="margin-top:0;">Editar cadastro</h1>
@@ -5340,7 +5366,7 @@ function trAudRender(){
   const wrap = document.getElementById('tra-lista');
   if(!lista.length){ wrap.innerHTML = `<div class="empty-state">${trAudLista.length ? 'Nada encontrado aqui.' : 'Nenhuma transferência registrada ainda.'}</div>`; return; }
   wrap.innerHTML = lista.slice(0,300).map(r=>`
-    <div class="review-card" style="margin-bottom:8px;padding:10px 12px;">
+    <div class="review-card" data-tra-edit="${transfEsc(r.docId)}" style="margin-bottom:8px;padding:10px 12px;cursor:pointer;">
       <div class="review-row"><span class="k" style="font-family:'IBM Plex Mono';font-weight:900;font-size:15px;">Nº ${transfEsc(r.numero)}</span><span class="v">${r._pendente?'⏳ aguardando internet':transfEsc(formatDataBR(r.data))}</span></div>
       ${(r.loteOrigem||r.pastoOrigem)?`<div class="review-row"><span class="k">Veio de (lote · pasto)</span><span class="v">${transfEsc(r.loteOrigem||'—')} · ${transfEsc(r.pastoOrigem||'—')}</span></div>`:''}
       <div class="review-row"><span class="k">Para onde</span><span class="v">${transfEsc(r.paraOnde||'—')}</span></div>
@@ -5431,6 +5457,43 @@ async function trSyncAplicar(){
 document.getElementById('tra-sync-data').addEventListener('change', trSyncInfo);
 document.getElementById('tra-sync-data').addEventListener('input', trSyncInfo);
 document.getElementById('btn-tra-sync').addEventListener('click', trSyncAplicar);
+/* ---- toque no cartão do animal -> abre o cardzinho de edição ---- */
+let treDocId = null;
+function treAbrir(docId){
+  const r = trAudLista.find(x=>x.docId===docId); if(!r) return;
+  treDocId = docId;
+  const set = (id,v)=>{ document.getElementById(id).value = v||''; };
+  document.getElementById('tre-sub').textContent = `Animal ${r.numero}`;
+  set('tre-numero', r.numero); set('tre-lote-origem', r.loteOrigem); set('tre-pasto-origem', r.pastoOrigem);
+  set('tre-retiro-origem', r.retiroOrigem); set('tre-retiro', r.retiro);
+  set('tre-lote', r.lote); set('tre-pasto', r.pasto); set('tre-destino', r.paraOnde); set('tre-data', r.data);
+  document.getElementById('modal-tr-edit').classList.remove('hide');
+  setTimeout(()=>{ const i=document.getElementById('tre-numero'); i.focus(); i.select(); }, 50);
+}
+function treFechar(){ document.getElementById('modal-tr-edit').classList.add('hide'); treDocId = null; }
+async function treSalvar(){
+  const r = trAudLista.find(x=>x.docId===treDocId); if(!r){ treFechar(); return; }
+  const v = id=> document.getElementById(id).value.trim();
+  const numero = v('tre-numero');
+  if(!numero){ toast('O número do animal é obrigatório.'); return; }
+  const data = document.getElementById('tre-data').value || r.data;
+  const dup = trAudLista.some(x=>x.docId!==r.docId && x.data===data && String(x.numero)===numero);
+  if(dup && !confirm(`O animal ${numero} já tem outra transferência em ${formatDataBR(data)}. Salvar mesmo assim?`)) return;
+  const upd = { numero, loteOrigem:v('tre-lote-origem'), pastoOrigem:v('tre-pasto-origem'), retiroOrigem:v('tre-retiro-origem'),
+                retiro:v('tre-retiro'), lote:v('tre-lote'), pasto:v('tre-pasto'), paraOnde:v('tre-destino'), data };
+  const docId = r.docId;
+  Object.assign(r, upd);
+  trAudSalvarCache(); trAudRender(); trSyncInfo(); treFechar();
+  const res = await anTrConfirmar(db.collection('transferencias').doc(docId).update(upd), 4000);
+  toast(res==='ok' ? `Animal ${numero} atualizado.` : `Animal ${numero} atualizado no aparelho — confirma no servidor quando a internet voltar.`);
+}
+document.getElementById('btn-tre-save').addEventListener('click', treSalvar);
+document.getElementById('btn-tre-cancel').addEventListener('click', treFechar);
+document.getElementById('modal-tr-edit').addEventListener('click', e=>{ if(e.target.id==='modal-tr-edit') treFechar(); });
+document.getElementById('modal-tr-edit').addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); treSalvar(); }
+  else if(e.key==='Escape'){ treFechar(); }
+}, true);
 function renderTransfAuditor(){
   // mostra na hora o que já está no aparelho; atualiza em segundo plano quando tem sinal
   if(trAudListaFarm !== trAudKey()){ trAudLista = trAudLerCache(); trAudListaFarm = trAudKey(); }
@@ -5448,7 +5511,11 @@ document.getElementById('btn-tra-excel').addEventListener('click', ()=> trExport
 document.getElementById('btn-tra-pdf').addEventListener('click', ()=> trExportPDF(trAudFiltrada(), `${currentFarm?currentFarm.nome:''} · ${trAudView==='hoje'?'hoje':'anteriores'}`));
 document.getElementById('tra-lista').addEventListener('click', async e=>{
   const btn = e.target.closest('[data-tra-del]');
-  if(!btn) return;
+  if(!btn){
+    const card = e.target.closest('[data-tra-edit]');
+    if(card) treAbrir(card.dataset.traEdit);
+    return;
+  }
   const docId = btn.dataset.traDel;
   const r = trAudLista.find(x=>x.docId===docId);
   if(!r) return;
