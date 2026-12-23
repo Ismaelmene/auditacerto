@@ -189,13 +189,13 @@ body.login-mode #app{background:var(--ink);}
 }
 .nav-tabs button{ font-size:10.5px; padding-left:1px; padding-right:1px; }
 
-.trw-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.trw-card{background:var(--white);border:2px solid var(--line);border-radius:12px;padding:8px 12px 10px;min-width:0;}
+.trw-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.trw-card{background:var(--white);border:2px solid var(--line);border-radius:9px;padding:5px 9px 6px;min-width:0;}
 .trw-card:focus-within{border-color:var(--hide);}
-.trw-card label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin:0;}
-.trw-card input{width:100%;border:none;background:transparent;padding:6px 0 2px;font-size:19px;font-weight:600;outline:none;box-shadow:none;min-width:0;}
-.trw-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
-.trw-sug button{border:1.5px solid var(--line);background:var(--bg,#f6f2e6);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--ink-soft);cursor:pointer;font-family:'Inter';}
+.trw-card label{display:block;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin:0;line-height:1.2;}
+.trw-card input{width:100%;border:none;background:transparent;padding:3px 0 1px;font-size:15px;font-weight:600;outline:none;box-shadow:none;min-width:0;height:auto;}
+.trw-sug{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.trw-sug button{border:1.5px solid var(--line);background:var(--bg,#f6f2e6);border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700;color:var(--ink-soft);cursor:pointer;font-family:'Inter';width:auto;}
 .nav-tabs button .dot{width:6px;height:6px;border-radius:50%;background:transparent;}
 .nav-tabs button.active{color:var(--hide-dark);}
 .nav-tabs button.active .dot{background:var(--hide);}
@@ -5352,8 +5352,8 @@ document.getElementById('tra-lista').addEventListener('click', async e=>{
 
 /* ---- tela única: todos os cardzinhos juntos, Enter vai passando pro próximo; no último, Enter salva ---- */
 const TRW_CAMPOS = [
-  { key:'numero',  field:'numero',   label:'Número do animal', ph:'Ex: 12671',               span:2 },
-  { key:'destino', field:'paraOnde', label:'Para onde vai',    ph:'Ex: Fazenda Santa Luzia', span:2, sugLbl:true },
+  { key:'numero',  field:'numero',   label:'Número',           ph:'Ex: 12671',               span:1 },
+  { key:'destino', field:'paraOnde', label:'Para onde vai',    ph:'Ex: Faz. Santa Luzia',    span:1, sugLbl:true },
   { key:'lote',    field:'lote',     label:'Lote',             ph:'Ex: Lote 3',              span:1, sugLbl:true },
   { key:'retiro',  field:'retiro',   label:'Retiro',           ph:'Ex: Planeta',             span:1, sugLbl:true },
   { key:'pasto',   field:'pasto',    label:'Pasto',            ph:'Ex: Pasto da Sede',       span:2, sugLbl:true }
@@ -5398,7 +5398,7 @@ function renderTrw(){
   }).join('');
   const el = stepWrap('Transferência', 'Preencha e aperte <b>Enter</b> pra ir passando pro próximo campo. No último, <b>Enter salva</b>. Registro à parte — não soma na auditoria.',
     `<div class="trw-grid">${cards}</div>
-     <div style="margin-top:16px;"><div class="chip-lbl" style="margin-bottom:6px;">Últimos transferidos</div>${
+     <div style="margin-top:12px;"><div class="chip-lbl" style="margin-bottom:6px;">Últimos transferidos</div>${
        ult.length ? ult.map(r=>`<div class="identif-hist-item"><div class="tagid">Nº ${transfEsc(r.numero)}</div><div class="meta">${transfEsc(r.paraOnde||'—')}${r.lote?' · '+transfEsc(r.lote):''}${r.retiro?' · '+transfEsc(r.retiro):''}${r.pasto?' · '+transfEsc(r.pasto):''}${r._pendente?' · ⏳':''}</div></div>`).join('')
        : `<div class="empty-state" style="padding:10px 6px;font-size:12px;">Nenhuma transferência ainda.</div>`}</div>`);
   const content = document.getElementById('trw-step-content');
