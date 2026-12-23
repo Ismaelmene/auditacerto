@@ -188,6 +188,14 @@ body.login-mode #app{background:var(--ink);}
   color:var(--ink-soft);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;
 }
 .nav-tabs button{ font-size:10.5px; padding-left:1px; padding-right:1px; }
+
+.trw-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.trw-card{background:var(--white);border:2px solid var(--line);border-radius:12px;padding:8px 12px 10px;min-width:0;}
+.trw-card:focus-within{border-color:var(--hide);}
+.trw-card label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin:0;}
+.trw-card input{width:100%;border:none;background:transparent;padding:6px 0 2px;font-size:19px;font-weight:600;outline:none;box-shadow:none;min-width:0;}
+.trw-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+.trw-sug button{border:1.5px solid var(--line);background:var(--bg,#f6f2e6);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--ink-soft);cursor:pointer;font-family:'Inter';}
 .nav-tabs button .dot{width:6px;height:6px;border-radius:50%;background:transparent;}
 .nav-tabs button.active{color:var(--hide-dark);}
 .nav-tabs button.active .dot{background:var(--hide);}
@@ -5342,36 +5350,28 @@ document.getElementById('tra-lista').addEventListener('click', async e=>{
   toast(res==='ok' ? 'Transferência excluída.' : 'Excluída no aparelho — confirma no servidor quando a internet voltar.');
 });
 
-/* ---- passo a passo ---- */
-const TRW_STEPS = [
-  { key:'numero',  label:'Número'    },
-  { key:'destino', label:'Para onde' },
-  { key:'lote',    label:'Lote'      },
-  { key:'retiro',  label:'Retiro'    },
-  { key:'pasto',   label:'Pasto'     },
-  { key:'revisar', label:'Revisar'   }
+/* ---- tela única: todos os cardzinhos juntos, Enter vai passando pro próximo; no último, Enter salva ---- */
+const TRW_CAMPOS = [
+  { key:'numero',  field:'numero',   label:'Número do animal', ph:'Ex: 12671',               span:2 },
+  { key:'destino', field:'paraOnde', label:'Para onde vai',    ph:'Ex: Fazenda Santa Luzia', span:2, sugLbl:true },
+  { key:'lote',    field:'lote',     label:'Lote',             ph:'Ex: Lote 3',              span:1, sugLbl:true },
+  { key:'retiro',  field:'retiro',   label:'Retiro',           ph:'Ex: Planeta',             span:1, sugLbl:true },
+  { key:'pasto',   field:'pasto',    label:'Pasto',            ph:'Ex: Pasto da Sede',       span:2, sugLbl:true }
 ];
-const TRW_CAMPOS = {
-  numero:  { field:'numero',   titulo:'Número do animal', sub:'Digite o número (brinco/ID) do animal que está sendo transferido.', label:'Número do animal', ph:'Ex: 12671' },
-  destino: { field:'paraOnde', titulo:'Para onde vai',    sub:'Fazenda, retiro ou local de destino.', label:'Para onde vai', ph:'Ex: Fazenda Santa Luzia', sugLbl:'Últimos destinos' },
-  lote:    { field:'lote',     titulo:'Lote',             sub:'Lote em que o animal está entrando (opcional).', label:'Lote', ph:'Ex: Lote 3', sugLbl:'Últimos lotes' },
-  retiro:  { field:'retiro',   titulo:'Retiro',           sub:'Retiro do animal.', label:'Retiro', ph:'Ex: Planeta', sugLbl:'Retiros' },
-  pasto:   { field:'pasto',    titulo:'Pasto',            sub:'Qual pasto o animal vai (opcional).', label:'Pasto', ph:'Ex: Pasto da Sede', sugLbl:'Últimos pastos' }
-};
 let trw = null;
 function trwUltimo(){
   try{ return JSON.parse(localStorage.getItem(TR_ULTIMO_KEY+trAudKey()) || '{}') || {}; } catch(e){ return {}; }
 }
 function trwNovo(){
   const u = trwUltimo();
-  trw = { idx:0, dupAck:false, data:{ numero:'', paraOnde:u.paraOnde||'', lote:u.lote||'', retiro:(u.retiro!==undefined && u.retiro!=='') ? u.retiro : (currentFarm && currentFarm.retiro || ''), pasto:u.pasto||'' } };
+  trw = { dupAck:false, data:{ numero:'', paraOnde:u.paraOnde||'', lote:u.lote||'', retiro:(u.retiro!==undefined && u.retiro!=='') ? u.retiro : (currentFarm && currentFarm.retiro || ''), pasto:u.pasto||'' } };
 }
 function trwRecentes(field, extra){
   const vistos = new Set(), out = [];
   const add = v=>{ v = String(v||'').trim(); if(v && !vistos.has(v.toLowerCase())){ vistos.add(v.toLowerCase()); out.push(v); } };
   (extra||[]).forEach(add);
   trAudLista.slice().sort((a,b)=>anTrTs(b)-anTrTs(a)).forEach(r=>add(r[field]));
-  return out.slice(0,8);
+  return out.slice(0,4);
 }
 function trwSugestoes(key){
   if(key==='retiro'){
@@ -5379,90 +5379,79 @@ function trwSugestoes(key){
     const doGrupo = farms.filter(f=> grupo ? (f.farmGroupKey===grupo) : (f.nome===(currentFarm&&currentFarm.nome))).map(f=>f.retiro||'');
     return trwRecentes('retiro', doGrupo);
   }
-  if(key==='pasto') return trwRecentes('pasto', Array.from(new Set(animals.map(a=>a.pasto).filter(Boolean))).slice(0,6));
+  if(key==='pasto') return trwRecentes('pasto', Array.from(new Set(animals.map(a=>a.pasto).filter(Boolean))).slice(0,3));
   if(key==='destino') return trwRecentes('paraOnde');
   if(key==='lote') return trwRecentes('lote');
   return [];
 }
-function renderTrwCampo(step){
-  const cfg = TRW_CAMPOS[step.key];
-  const val = trw.data[cfg.field] || '';
-  const sug = trwSugestoes(step.key);
-  let extra = '';
-  if(step.key==='numero'){
-    const ult = trAudLista.slice().sort((a,b)=>anTrTs(b)-anTrTs(a)).slice(0,3);
-    extra = `<div style="margin-top:16px;"><div class="chip-lbl" style="margin-bottom:6px;">Últimos transferidos</div>${
-      ult.length ? ult.map(r=>`<div class="identif-hist-item"><div class="tagid">Nº ${transfEsc(r.numero)}</div><div class="meta">${transfEsc(r.paraOnde||'—')}${r.lote?' · '+transfEsc(r.lote):''}${r._pendente?' · ⏳':''}</div></div>`).join('')
-      : `<div class="empty-state" style="padding:10px 6px;font-size:12px;">Nenhuma transferência ainda.</div>`}</div>`;
-  } else if(sug.length){
-    extra = `<div style="margin-top:14px;"><div class="chip-lbl" style="margin-bottom:6px;">${cfg.sugLbl}</div><div style="display:flex;flex-wrap:wrap;gap:8px;">${
-      sug.map(v=>`<button type="button" class="btn btn-secondary" data-sug="${transfEsc(v)}" style="width:auto;flex:0 0 auto;padding:9px 14px;font-size:14px;">${transfEsc(v)}</button>`).join('')}</div></div>`;
-  }
-  const el = stepWrap(cfg.titulo, cfg.sub,
-    `<div class="field"><label>${cfg.label}</label><input type="text" id="trw-in" value="${transfEsc(val)}" placeholder="${cfg.ph}" autocomplete="off"></div>${extra}`);
-  const inp = el.querySelector('#trw-in');
-  inp.addEventListener('input', ()=>{ trw.data[cfg.field] = inp.value; if(step.key==='numero') trw.dupAck = false; });
-  el.querySelectorAll('[data-sug]').forEach(b=> b.addEventListener('click', ()=>{ inp.value = b.dataset.sug; trw.data[cfg.field] = inp.value; inp.focus(); }));
-  return el;
-}
-function renderTrwRevisar(){
-  const d = trw.data;
-  const rows = [
-    { k:'Número', v:d.numero, step:'numero' },
-    { k:'Para onde', v:d.paraOnde||'—', step:'destino' },
-    { k:'Lote', v:d.lote||'—', step:'lote' },
-    { k:'Retiro', v:d.retiro||'—', step:'retiro' },
-    { k:'Pasto', v:d.pasto||'—', step:'pasto' },
-    { k:'Data', v:formatDataBR(todayISO()), step:null }
-  ];
-  const el = document.createElement('div');
-  el.innerHTML = `<h1 class="page-title">Revisar</h1><p class="page-sub">Confira os dados. Toque em qualquer linha pra corrigir aquele campo. Registro à parte — <b>não soma</b> na auditoria.</p>
-    <div class="review-card">${rows.map(r=>`<div class="review-row ${r.step?'editable':''}" ${r.step?`data-step="${r.step}"`:''}><span class="k">${r.k}</span><span class="v">${transfEsc(r.v)}${r.step?' <span class="edit">editar ✎</span>':''}</span></div>`).join('')}</div>
-    <div id="step-err" class="err-msg"></div>`;
-  el.querySelectorAll('[data-step]').forEach(row=> row.addEventListener('click', ()=>{
-    const i = TRW_STEPS.findIndex(s=>s.key===row.dataset.step);
-    if(i>=0){ trw.idx = i; renderTrw(); }
-  }));
-  return el;
-}
 function renderTrw(){
-  const step = TRW_STEPS[trw.idx];
-  document.getElementById('trw-progress').innerHTML = TRW_STEPS.map((s,i)=>`<div class="wiz-tag${i<trw.idx?' done':''}${i===trw.idx?' current':''}" title="${s.label}"></div>`).join('');
-  document.getElementById('trw-farm-lbl').textContent = `${currentFarm?currentFarm.nome:''} · Passo ${trw.idx+1} de ${TRW_STEPS.length} — ${step.label}`;
+  document.getElementById('trw-progress').innerHTML = '';
+  document.getElementById('trw-farm-lbl').textContent = `${currentFarm?currentFarm.nome:''} · Transferência`;
+  const ult = trAudLista.slice().sort((a,b)=>anTrTs(b)-anTrTs(a)).slice(0,3);
+  const cards = TRW_CAMPOS.map(c=>{
+    const sug = c.sugLbl ? trwSugestoes(c.key) : [];
+    return `<div class="trw-card" style="grid-column:span ${c.span};">
+      <label>${c.label}</label>
+      <input type="text" data-trw="${c.key}" value="${transfEsc(trw.data[c.field]||'')}" placeholder="${c.ph}" autocomplete="off" enterkeyhint="${c.key==='pasto'?'done':'next'}">
+      ${sug.length ? `<div class="trw-sug">${sug.map(v=>`<button type="button" data-sug="${transfEsc(v)}" data-for="${c.key}">${transfEsc(v)}</button>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+  const el = stepWrap('Transferência', 'Preencha e aperte <b>Enter</b> pra ir passando pro próximo campo. No último, <b>Enter salva</b>. Registro à parte — não soma na auditoria.',
+    `<div class="trw-grid">${cards}</div>
+     <div style="margin-top:16px;"><div class="chip-lbl" style="margin-bottom:6px;">Últimos transferidos</div>${
+       ult.length ? ult.map(r=>`<div class="identif-hist-item"><div class="tagid">Nº ${transfEsc(r.numero)}</div><div class="meta">${transfEsc(r.paraOnde||'—')}${r.lote?' · '+transfEsc(r.lote):''}${r.retiro?' · '+transfEsc(r.retiro):''}${r.pasto?' · '+transfEsc(r.pasto):''}${r._pendente?' · ⏳':''}</div></div>`).join('')
+       : `<div class="empty-state" style="padding:10px 6px;font-size:12px;">Nenhuma transferência ainda.</div>`}</div>`);
   const content = document.getElementById('trw-step-content');
   content.innerHTML = '';
-  content.appendChild(step.key==='revisar' ? renderTrwRevisar() : renderTrwCampo(step));
-  document.getElementById('btn-trw-back').style.visibility = trw.idx===0 ? 'hidden' : 'visible';
+  content.appendChild(el);
+  const inputs = Array.from(content.querySelectorAll('input[data-trw]'));
+  const campoDe = key => TRW_CAMPOS.find(c=>c.key===key);
+  const irPara = i=>{ const f = inputs[i]; if(f){ f.focus(); f.select && f.select(); } };
+  inputs.forEach((inp,i)=>{
+    const c = campoDe(inp.dataset.trw);
+    inp.addEventListener('input', ()=>{ trw.data[c.field] = inp.value; if(c.key==='numero') trw.dupAck = false; });
+    inp.addEventListener('keydown', e=>{
+      if(e.key !== 'Enter') return;
+      e.preventDefault(); e.stopPropagation();
+      if(i < inputs.length-1){
+        if(c.key==='numero' && !inp.value.trim()){ setStepErr('Informe o número do animal.'); return; }
+        if(c.key==='destino' && !inp.value.trim()){ setStepErr('Informe pra onde o animal vai.'); return; }
+        setStepErr(''); irPara(i+1);
+      } else {
+        trwSalvar();
+      }
+    });
+  });
+  content.querySelectorAll('[data-sug]').forEach(b=> b.addEventListener('click', ()=>{
+    const i = inputs.findIndex(x=>x.dataset.trw===b.dataset.for);
+    inputs[i].value = b.dataset.sug; trw.data[campoDe(b.dataset.for).field] = b.dataset.sug;
+    setStepErr(''); irPara(Math.min(i+1, inputs.length-1));
+  }));
+  document.getElementById('btn-trw-back').style.display = 'none';
   const next = document.getElementById('btn-trw-next');
-  next.textContent = step.key==='revisar' ? 'Confirmar transferência' : 'Confirmar e avançar';
+  next.textContent = '✓ Salvar transferência';
   next.disabled = false;
-  setTimeout(()=>{ const f = content.querySelector('#trw-in'); if(f){ f.focus(); f.select && f.select(); } }, 40);
+  setTimeout(()=> irPara(0), 40);
 }
-function trwValidar(key){
+function trwValidar(){
   const d = trw.data;
-  if(key==='numero'){
-    const n = String(d.numero||'').trim();
-    if(!n) return 'Informe o número do animal.';
-    const ja = trAudLista.find(r=>String(r.numero).trim()===n);
-    if(ja && !trw.dupAck){ trw.dupAck = true; return `⚠ O animal ${n} já foi transferido (para ${ja.paraOnde||'—'} em ${formatDataBR(ja.data)}). Se quer registrar de novo, toque em "Confirmar e avançar" mais uma vez.`; }
-  }
-  if(key==='destino' && !String(d.paraOnde||'').trim()) return 'Informe pra onde o animal vai.';
-  return '';
+  const n = String(d.numero||'').trim();
+  if(!n) return { err:'Informe o número do animal.', foco:0 };
+  if(!String(d.paraOnde||'').trim()) return { err:'Informe pra onde o animal vai.', foco:1 };
+  const ja = trAudLista.find(r=>String(r.numero).trim()===n);
+  if(ja && !trw.dupAck){ trw.dupAck = true; return { err:`⚠ O animal ${n} já foi transferido (para ${ja.paraOnde||'—'} em ${formatDataBR(ja.data)}). Se quer registrar de novo, aperte Enter/Salvar mais uma vez.`, foco:-1 }; }
+  return null;
 }
-document.getElementById('btn-trw-back').addEventListener('click', ()=>{ if(trw && trw.idx>0){ trw.idx--; renderTrw(); } });
-document.getElementById('btn-trw-next').addEventListener('click', async ()=>{
-  if(!trw) return;
-  const step = TRW_STEPS[trw.idx];
-  if(step.key!=='revisar'){
-    const err = trwValidar(step.key);
-    if(err){ setStepErr(err); return; }
-    trw.idx++; renderTrw(); return;
-  }
-  await trwSalvar();
-});
+document.getElementById('btn-trw-next').addEventListener('click', ()=>{ if(trw) trwSalvar(); });
 async function trwSalvar(){
   const btn = document.getElementById('btn-trw-next');
   if(btn.disabled) return;
+  const v = trwValidar();
+  if(v){
+    setStepErr(v.err);
+    if(v.foco>=0){ const f = document.querySelectorAll('#trw-step-content input[data-trw]')[v.foco]; if(f){ f.focus(); f.select && f.select(); } }
+    return;
+  }
   btn.disabled = true;
   const d = trw.data;
   try{
@@ -5482,7 +5471,7 @@ async function trwSalvar(){
     if(res==='pendente'){ rec._pendente = true; trAudSalvarCache(); }
     toast(res==='ok' ? `Nº ${dados.numero} transferido ✓` : `Nº ${dados.numero} salvo no aparelho ✓ — sobe sozinho quando a internet voltar.`);
     trwNovo();
-    renderTrw();
+    renderTrw();   // volta pro Número do próximo animal, com destino/lote/retiro/pasto já preenchidos
   } catch(e){
     console.error(e);
     toast('Erro ao salvar — confira a lista antes de tentar de novo.');
