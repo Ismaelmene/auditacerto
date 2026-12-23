@@ -783,6 +783,11 @@ body.login-mode #app{background:var(--ink);}
         <div class="stat-card"><div class="num" id="tra-stat-hoje">0</div><div class="lbl">Transferidos hoje</div></div>
         <div class="stat-card"><div class="num" id="tra-stat-total">0</div><div class="lbl">Total registrado</div></div>
       </div>
+      <div class="chip-lbl" style="margin:0 0 6px;">Rota da transferência — vale pros próximos animais e sai no relatório</div>
+      <div class="trw-grid" style="margin-bottom:14px;">
+        <div class="trw-card" style="grid-column:span 3;"><div class="trw-lh"><label>De qual retiro vem</label></div><input type="text" id="tra-rota-origem" placeholder="Ex: Santa Adélia" autocomplete="off"><div class="trw-sug" id="tra-rota-origem-sug"></div></div>
+        <div class="trw-card" style="grid-column:span 3;"><div class="trw-lh"><label>Para qual retiro vai</label></div><input type="text" id="tra-rota-destino" placeholder="Ex: São Francisco" autocomplete="off"><div class="trw-sug" id="tra-rota-destino-sug"></div></div>
+      </div>
       <div class="btn-row" style="margin-bottom:14px;">
         <button class="btn btn-secondary sub-tab active" id="trtab-hoje">Hoje</button>
         <button class="btn btn-secondary sub-tab" id="trtab-anteriores">Anteriores</button>
@@ -984,17 +989,20 @@ body.login-mode #app{background:var(--ink);}
             <div class="field" style="flex:1;"><label>Lote de onde veio (opcional)</label><input type="text" id="antr-lote-origem" placeholder="ex: Lote 1"></div>
             <div class="field" style="flex:1;"><label>Pasto de onde veio (opcional)</label><input type="text" id="antr-pasto-origem" placeholder="ex: Pasto 4"></div>
           </div>
+          <div class="btn-row">
+            <div class="field" style="flex:1;"><label>Retiro de onde veio (opcional)</label><input type="text" id="antr-retiro-origem" list="antr-retiros-sugestao" placeholder="ex: Santa Adélia"></div>
+            <div class="field" style="flex:1;"><label>Retiro para onde vai (opcional)</label><input type="text" id="antr-retiro" list="antr-retiros-sugestao" placeholder="ex: São Francisco"></div>
+          </div>
           <div class="field">
             <label>Para onde vai (opcional)</label>
             <input type="text" id="antr-destino" placeholder="ex: Fazenda Santa Luzia">
           </div>
           <div class="btn-row">
             <div class="field" style="flex:1;"><label>Lote (destino)</label><input type="text" id="antr-lote" placeholder="ex: Lote 3"></div>
-            <div class="field" style="flex:1;"><label>Retiro</label><input type="text" id="antr-retiro" list="antr-retiros-sugestao" placeholder="ex: Planeta"></div>
+            <div class="field" style="flex:1;"><label>Pasto (destino)</label><input type="text" id="antr-pasto" placeholder="ex: Pasto da Sede"></div>
           </div>
           <datalist id="antr-retiros-sugestao"></datalist>
           <div class="btn-row">
-            <div class="field" style="flex:1;"><label>Pasto (destino)</label><input type="text" id="antr-pasto" placeholder="ex: Pasto da Sede"></div>
             <div class="field" style="flex:1;"><label>Data</label><input type="date" id="antr-data"></div>
           </div>
           <div id="antr-previa" class="pasto-hint" style="margin-bottom:10px;">Nenhum número digitado ainda.</div>
@@ -5091,7 +5099,7 @@ function anTrFiltrada(){
     if(de && (r.data||'') < de) return false;
     if(ate && (r.data||'') > ate) return false;
     if(!q) return true;
-    return [r.numero,r.paraOnde,r.lote,r.retiro,r.pasto,r.loteOrigem,r.pastoOrigem].some(v=>String(v||'').toLowerCase().includes(q));
+    return [r.numero,r.paraOnde,r.lote,r.retiro,r.retiroOrigem,r.pasto,r.loteOrigem,r.pastoOrigem].some(v=>String(v||'').toLowerCase().includes(q));
   }).sort((a,b)=> String(b.data||'').localeCompare(String(a.data||'')) || anTrTs(b)-anTrTs(a));
 }
 function anTrRender(){
@@ -5106,7 +5114,8 @@ function anTrRender(){
       <div class="review-row"><span class="k" style="font-family:'IBM Plex Mono';font-weight:900;font-size:15px;">Nº ${transfEsc(r.numero)}</span><span class="v">${transfEsc(formatDataBR(r.data))}</span></div>
       ${(r.loteOrigem||r.pastoOrigem)?`<div class="review-row"><span class="k">Veio de (lote · pasto)</span><span class="v">${transfEsc(r.loteOrigem||'—')} · ${transfEsc(r.pastoOrigem||'—')}</span></div>`:''}
       <div class="review-row"><span class="k">Para onde</span><span class="v">${transfEsc(r.paraOnde||'—')}</span></div>
-      <div class="review-row"><span class="k">Lote · Retiro</span><span class="v">${transfEsc(r.lote||'—')} · ${transfEsc(r.retiro||'—')}</span></div>
+      <div class="review-row"><span class="k">Retiro (de → para)</span><span class="v">${transfEsc(r.retiroOrigem||'—')} → ${transfEsc(r.retiro||'—')}</span></div>
+      <div class="review-row"><span class="k">Lote (destino)</span><span class="v">${transfEsc(r.lote||'—')}</span></div>
       <div class="review-row"><span class="k">Pasto</span><span class="v">${transfEsc(r.pasto||'—')}</span></div>
       ${(r.fazendaNome||r.auditorNome)?`<div class="review-row"><span class="k">Fazenda · Auditor</span><span class="v">${transfEsc(r.fazendaNome||'—')} · ${transfEsc(r.auditorNome||'—')}</span></div>`:''}
       <div style="text-align:right;margin-top:4px;"><button class="btn btn-secondary" data-antr-del="${transfEsc(r.docId)}" style="padding:5px 12px;font-size:12px;color:var(--alert);border-color:var(--alert);">Excluir</button></div>
@@ -5169,6 +5178,7 @@ document.getElementById('btn-antr-registrar').addEventListener('click', async ()
   const pastoOrigem = document.getElementById('antr-pasto-origem').value.trim();
   const lote = document.getElementById('antr-lote').value.trim();
   const retiro = document.getElementById('antr-retiro').value.trim();
+  const retiroOrigem = document.getElementById('antr-retiro-origem').value.trim();
   const pasto = document.getElementById('antr-pasto').value.trim();
   const data = document.getElementById('antr-data').value || todayISO();
   if(!nums.length){ toast('Digite pelo menos um número de animal.'); return; }
@@ -5180,7 +5190,7 @@ document.getElementById('btn-antr-registrar').addEventListener('click', async ()
     const novos = nums.map((n,k)=>{
       const ref = db.collection('transferencias').doc();
       const ts = firebase.firestore.Timestamp.fromMillis ? firebase.firestore.Timestamp.fromMillis(agora.toMillis() + k) : agora;
-      return { ref, dados:{ numero:n, paraOnde, loteOrigem, pastoOrigem, lote, retiro, pasto, data, createdAt:ts, createdBy:currentUser.uid, createdByEmail:currentUser.email||'' } };
+      return { ref, dados:{ numero:n, paraOnde, loteOrigem, pastoOrigem, retiroOrigem, lote, retiro, pasto, data, createdAt:ts, createdBy:currentUser.uid, createdByEmail:currentUser.email||'' } };
     });
     // aparece na lista na hora e fica guardado no aparelho, com ou sem internet
     novos.forEach(x=> anTrLista.push({ docId:x.ref.id, ...x.dados }));
@@ -5226,7 +5236,7 @@ document.getElementById('antr-lista').addEventListener('click', async e=>{
 
 /* ---------- exportação compartilhada (painel admin e painel do auditor) ---------- */
 function trRowExport(r){
-  return { 'Número':r.numero, 'Lote (origem)':r.loteOrigem||'', 'Pasto (origem)':r.pastoOrigem||'', 'Para onde':r.paraOnde||'', 'Lote (destino)':r.lote||'', 'Retiro':r.retiro||'', 'Pasto (destino)':r.pasto||'', 'Data':formatDataBR(r.data), 'Fazenda':r.fazendaNome||'', 'Auditor':r.auditorNome||'' };
+  return { 'Número':r.numero, 'Retiro (origem)':r.retiroOrigem||'', 'Retiro (destino)':r.retiro||'', 'Lote (origem)':r.loteOrigem||'', 'Pasto (origem)':r.pastoOrigem||'', 'Lote (destino)':r.lote||'', 'Pasto (destino)':r.pasto||'', 'Para onde':r.paraOnde||'', 'Data':formatDataBR(r.data), 'Fazenda':r.fazendaNome||'', 'Auditor':r.auditorNome||'' };
 }
 function trOrdenarParaExport(lista){
   // na ordem em que foram lançados (data, depois ordem de digitação)
@@ -5236,7 +5246,7 @@ function trExportExcel(lista){
   const rows = trOrdenarParaExport(lista).map(trRowExport);
   if(!rows.length){ toast('Nenhuma transferência para exportar.'); return; }
   const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [{wch:12},{wch:15},{wch:16},{wch:28},{wch:15},{wch:16},{wch:18},{wch:12},{wch:22},{wch:18}];
+  ws['!cols'] = [{wch:12},{wch:18},{wch:18},{wch:15},{wch:16},{wch:15},{wch:16},{wch:26},{wch:12},{wch:22},{wch:18}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Transferências');
   XLSX.writeFile(wb, `transferencia-de-animais-${todayISO()}.xlsx`);
@@ -5250,8 +5260,17 @@ function trExportPDF(lista, subtitulo){
   doc.text('Transferência de animais', 14, 15);
   doc.setFont(undefined,'normal'); doc.setFontSize(9);
   doc.text(`${rows.length} animal(is)${subtitulo?` · ${subtitulo}`:''}`, 14, 21);
+  // se todos seguem a mesma rota (de qual retiro → para qual retiro), destaca no topo do relatório
+  const rotas = Array.from(new Set(rows.map(r=> `${r['Retiro (origem)']||'—'} → ${r['Retiro (destino)']||'—'}`)));
+  let startY = 26;
+  if(rotas.length===1 && rotas[0] !== '— → —'){
+    doc.setFontSize(12); doc.setFont(undefined,'bold');
+    doc.text(`Rota: ${rotas[0]}`, 14, 28);
+    doc.setFont(undefined,'normal'); doc.setFontSize(9);
+    startY = 33;
+  }
   doc.autoTable({
-    startY: 26,
+    startY,
     head: [Object.keys(rows[0])],
     body: rows.map(r=>Object.values(r)),
     styles: { fontSize: 8, cellPadding: 2 },
@@ -5300,7 +5319,7 @@ function trAudFiltrada(){
   return trAudLista.filter(r=>{
     if(trAudView==='hoje' ? r.data!==hoje : r.data===hoje) return false;
     if(!q) return true;
-    return [r.numero,r.paraOnde,r.lote,r.retiro,r.pasto,r.loteOrigem,r.pastoOrigem].some(v=>String(v||'').toLowerCase().includes(q));
+    return [r.numero,r.paraOnde,r.lote,r.retiro,r.retiroOrigem,r.pasto,r.loteOrigem,r.pastoOrigem].some(v=>String(v||'').toLowerCase().includes(q));
   }).sort((a,b)=> String(b.data||'').localeCompare(String(a.data||'')) || anTrTs(b)-anTrTs(a));
 }
 function trAudRender(){
@@ -5317,7 +5336,8 @@ function trAudRender(){
       <div class="review-row"><span class="k" style="font-family:'IBM Plex Mono';font-weight:900;font-size:15px;">Nº ${transfEsc(r.numero)}</span><span class="v">${r._pendente?'⏳ aguardando internet':transfEsc(formatDataBR(r.data))}</span></div>
       ${(r.loteOrigem||r.pastoOrigem)?`<div class="review-row"><span class="k">Veio de (lote · pasto)</span><span class="v">${transfEsc(r.loteOrigem||'—')} · ${transfEsc(r.pastoOrigem||'—')}</span></div>`:''}
       <div class="review-row"><span class="k">Para onde</span><span class="v">${transfEsc(r.paraOnde||'—')}</span></div>
-      <div class="review-row"><span class="k">Lote · Retiro</span><span class="v">${transfEsc(r.lote||'—')} · ${transfEsc(r.retiro||'—')}</span></div>
+      <div class="review-row"><span class="k">Retiro (de → para)</span><span class="v">${transfEsc(r.retiroOrigem||'—')} → ${transfEsc(r.retiro||'—')}</span></div>
+      <div class="review-row"><span class="k">Lote (destino)</span><span class="v">${transfEsc(r.lote||'—')}</span></div>
       <div class="review-row"><span class="k">Pasto</span><span class="v">${transfEsc(r.pasto||'—')}</span></div>
       <div style="text-align:right;margin-top:4px;"><button class="btn btn-secondary" data-tra-del="${transfEsc(r.docId)}" style="padding:5px 12px;font-size:12px;width:auto;color:var(--alert);border-color:var(--alert);">Excluir</button></div>
     </div>`).join("") + (lista.length>300 ? `<div class="pasto-hint">Mostrando as 300 mais recentes — a exportação leva todas (${lista.length}).</div>` : '');
@@ -5338,10 +5358,42 @@ async function trAudCarregar(){
     }
   } catch(e){ console.warn('transferencias: usando o que está no aparelho', e); }
 }
+/* rota (de qual retiro → para qual retiro): fica guardada no aparelho e já vem preenchida nos próximos animais */
+function trRotaLer(){
+  const u = trwUltimo();
+  return { origem:(u.retiroOrigem!==undefined) ? u.retiroOrigem : (currentFarm && currentFarm.retiro || ''), destino:u.retiro||'' };
+}
+function trRotaSalvar(origem, destino){
+  const u = trwUltimo();
+  u.retiroOrigem = origem; u.retiro = destino;
+  try{ localStorage.setItem(TR_ULTIMO_KEY+trAudKey(), JSON.stringify(u)); } catch(e){}
+}
+function trRotaSugestoes(campo){
+  const grupo = currentFarm ? (currentFarm.farmGroupKey||'') : '';
+  const doGrupo = farms.filter(f=> grupo ? (f.farmGroupKey===grupo) : (f.nome===(currentFarm&&currentFarm.nome))).map(f=>f.retiro||'').filter(Boolean);
+  return trwRecentes(campo, doGrupo);
+}
+function trRotaRender(){
+  const r = trRotaLer();
+  document.getElementById('tra-rota-origem').value = r.origem;
+  document.getElementById('tra-rota-destino').value = r.destino;
+  [['origem','retiroOrigem'],['destino','retiro']].forEach(([id,campo])=>{
+    document.getElementById('tra-rota-'+id+'-sug').innerHTML = trRotaSugestoes(campo).map(v=>`<button type="button" data-rota="${id}" data-v="${transfEsc(v)}">${transfEsc(v)}</button>`).join('');
+  });
+}
+['tra-rota-origem','tra-rota-destino'].forEach(id=> document.getElementById(id).addEventListener('input', ()=>{
+  trRotaSalvar(document.getElementById('tra-rota-origem').value.trim(), document.getElementById('tra-rota-destino').value.trim());
+}));
+document.getElementById('screen-transferencia').addEventListener('click', e=>{
+  const b = e.target.closest('[data-rota]'); if(!b) return;
+  document.getElementById('tra-rota-'+b.dataset.rota).value = b.dataset.v;
+  trRotaSalvar(document.getElementById('tra-rota-origem').value.trim(), document.getElementById('tra-rota-destino').value.trim());
+});
 function renderTransfAuditor(){
   // mostra na hora o que já está no aparelho; atualiza em segundo plano quando tem sinal
   if(trAudListaFarm !== trAudKey()){ trAudLista = trAudLerCache(); trAudListaFarm = trAudKey(); }
   trAudRender();
+  trRotaRender();
   trAudCarregar();
 }
 document.getElementById('btn-transferencia-back').addEventListener('click', ()=>{ goScreen('home'); renderHome(); });
@@ -5366,13 +5418,14 @@ document.getElementById('tra-lista').addEventListener('click', async e=>{
 
 /* ---- tela única: todos os cardzinhos juntos, Enter vai passando pro próximo; no último, Enter salva ---- */
 const TRW_CAMPOS = [
-  { key:'numero',      field:'numero',      label:'Número',          ph:'Ex: 12671',           span:2 },
-  { key:'loteOrigem',  field:'loteOrigem',  label:'Lote origem',     ph:'Veio do lote',        span:2, sugLbl:true },
-  { key:'pastoOrigem', field:'pastoOrigem', label:'Pasto origem',    ph:'Veio do pasto',       span:2, sugLbl:true },
-  { key:'destino',     field:'paraOnde',    label:'Para onde vai',   ph:'Ex: Faz. Santa Luzia',span:3, sugLbl:true },
-  { key:'lote',        field:'lote',        label:'Lote destino',    ph:'Ex: Lote 3',          span:3, sugLbl:true },
-  { key:'retiro',      field:'retiro',      label:'Retiro',          ph:'Ex: Planeta',         span:3, sugLbl:true },
-  { key:'pasto',       field:'pasto',       label:'Pasto destino',   ph:'Ex: Pasto da Sede',   span:3, sugLbl:true }
+  { key:'numero',       field:'numero',       label:'Número',          ph:'Ex: 12671',            span:2 },
+  { key:'loteOrigem',   field:'loteOrigem',   label:'Lote origem',     ph:'Veio do lote',         span:2, sugLbl:true },
+  { key:'pastoOrigem',  field:'pastoOrigem',  label:'Pasto origem',    ph:'Veio do pasto',        span:2, sugLbl:true },
+  { key:'retiroOrigem', field:'retiroOrigem', label:'Retiro origem',   ph:'De qual retiro',       span:3, sugLbl:true },
+  { key:'retiro',       field:'retiro',       label:'Retiro destino',  ph:'Para qual retiro',     span:3, sugLbl:true },
+  { key:'lote',         field:'lote',         label:'Lote destino',    ph:'Ex: Lote 3',           span:3, sugLbl:true },
+  { key:'pasto',        field:'pasto',        label:'Pasto destino',   ph:'Ex: Pasto da Sede',    span:3, sugLbl:true },
+  { key:'destino',      field:'paraOnde',     label:'Para onde vai (fazenda/local)', ph:'Ex: Faz. Santa Luzia', span:6, sugLbl:true }
 ];
 let trw = null;
 function trwUltimo(){
@@ -5380,7 +5433,7 @@ function trwUltimo(){
 }
 function trwNovo(){
   const u = trwUltimo();
-  trw = { dupAck:false, data:{ numero:'', loteOrigem:u.loteOrigem||'', pastoOrigem:u.pastoOrigem||'', paraOnde:u.paraOnde||'', lote:u.lote||'', retiro:(u.retiro!==undefined && u.retiro!=='') ? u.retiro : (currentFarm && currentFarm.retiro || ''), pasto:u.pasto||'' } };
+  trw = { dupAck:false, data:{ numero:'', loteOrigem:u.loteOrigem||'', pastoOrigem:u.pastoOrigem||'', retiroOrigem:(u.retiroOrigem!==undefined) ? u.retiroOrigem : (currentFarm && currentFarm.retiro || ''), paraOnde:u.paraOnde||'', lote:u.lote||'', retiro:u.retiro||'', pasto:u.pasto||'' } };
 }
 function trwRecentes(field, extra){
   const vistos = new Set(), out = [];
@@ -5390,10 +5443,10 @@ function trwRecentes(field, extra){
   return out.slice(0,4);
 }
 function trwSugestoes(key){
-  if(key==='retiro'){
+  if(key==='retiro' || key==='retiroOrigem'){
     const grupo = currentFarm ? (currentFarm.farmGroupKey||'') : '';
     const doGrupo = farms.filter(f=> grupo ? (f.farmGroupKey===grupo) : (f.nome===(currentFarm&&currentFarm.nome))).map(f=>f.retiro||'');
-    return trwRecentes('retiro', doGrupo);
+    return trwRecentes(key, doGrupo);
   }
   if(key==='pasto') return trwRecentes('pasto', Array.from(new Set(animals.map(a=>a.pasto).filter(Boolean))).slice(0,3));
   if(key==='loteOrigem') return trwRecentes('loteOrigem');
@@ -5409,7 +5462,7 @@ function trwGravarLocks(){ try{ localStorage.setItem(TR_LOCK_KEY+trAudKey(), JSO
 function trwGravarUltimo(){
   // guarda o que está na tela agora (sem o número) — é o que vem preenchido no próximo animal
   const d = trw ? trw.data : {};
-  try{ localStorage.setItem(TR_ULTIMO_KEY+trAudKey(), JSON.stringify({ loteOrigem:d.loteOrigem||'', pastoOrigem:d.pastoOrigem||'', paraOnde:d.paraOnde||'', lote:d.lote||'', retiro:d.retiro||'', pasto:d.pasto||'' })); } catch(e){}
+  try{ localStorage.setItem(TR_ULTIMO_KEY+trAudKey(), JSON.stringify({ loteOrigem:d.loteOrigem||'', pastoOrigem:d.pastoOrigem||'', retiroOrigem:d.retiroOrigem||'', paraOnde:d.paraOnde||'', lote:d.lote||'', retiro:d.retiro||'', pasto:d.pasto||'' })); } catch(e){}
 }
 function renderTrw(){
   document.getElementById('trw-progress').innerHTML = '';
@@ -5420,7 +5473,7 @@ function renderTrw(){
     const trav = c.key!=='numero' && !!trwLocks[c.key];
     return `<div class="trw-card${trav?' locked':''}" data-card="${c.key}" style="grid-column:span ${c.span};">
       <div class="trw-lh"><label>${c.label}</label>${c.key!=='numero' ? `<button type="button" class="trw-lock" data-lock="${c.key}" title="Travar: fica fixo e o Enter pula">${trav?'🔒':'🔓'}</button>` : ''}</div>
-      <input type="text" data-trw="${c.key}" value="${transfEsc(trw.data[c.field]||'')}" placeholder="${c.ph}" autocomplete="off" enterkeyhint="${c.key==='pasto'?'done':'next'}"${trav?' readonly tabindex="-1"':''}>
+      <input type="text" data-trw="${c.key}" value="${transfEsc(trw.data[c.field]||'')}" placeholder="${c.ph}" autocomplete="off" enterkeyhint="${c.key==='destino'?'done':'next'}"${trav?' readonly tabindex="-1"':''}>
       ${sug.length ? `<div class="trw-sug">${sug.map(v=>`<button type="button" data-sug="${transfEsc(v)}" data-for="${c.key}">${transfEsc(v)}</button>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
@@ -5429,7 +5482,7 @@ function renderTrw(){
     `<div style="text-align:right;margin-bottom:6px;"><button type="button" class="trw-lock-all" id="trw-lock-all">${todosTravados?'🔓 Destravar todos':'🔒 Travar todos'}</button></div>
      <div class="trw-grid">${cards}</div>
      <div style="margin-top:12px;"><div class="chip-lbl" style="margin-bottom:6px;">Últimos transferidos</div>${
-       ult.length ? ult.map(r=>`<div class="identif-hist-item"><div class="tagid">Nº ${transfEsc(r.numero)}</div><div class="meta">${transfEsc(r.paraOnde||'—')}${r.lote?' · '+transfEsc(r.lote):''}${r.retiro?' · '+transfEsc(r.retiro):''}${r.pasto?' · '+transfEsc(r.pasto):''}${r._pendente?' · ⏳':''}</div></div>`).join('')
+       ult.length ? ult.map(r=>`<div class="identif-hist-item"><div class="tagid">Nº ${transfEsc(r.numero)}</div><div class="meta">${transfEsc(r.paraOnde||'—')}${r.lote?' · '+transfEsc(r.lote):''}${(r.retiroOrigem||r.retiro)?' · '+transfEsc(r.retiroOrigem||'—')+' → '+transfEsc(r.retiro||'—'):''}${r.pasto?' · '+transfEsc(r.pasto):''}${r._pendente?' · ⏳':''}</div></div>`).join('')
        : `<div class="empty-state" style="padding:10px 6px;font-size:12px;">Nenhuma transferência ainda.</div>`}</div>`);
   const content = document.getElementById('trw-step-content');
   content.innerHTML = '';
@@ -5439,7 +5492,7 @@ function renderTrw(){
   const irPara = i=>{ const f = inputs[i]; if(f){ f.focus(); f.select && f.select(); } };
   inputs.forEach((inp,i)=>{
     const c = campoDe(inp.dataset.trw);
-    inp.addEventListener('input', ()=>{ trw.data[c.field] = inp.value; if(c.key==='numero') trw.dupAck = false; });
+    inp.addEventListener('input', ()=>{ trw.data[c.field] = inp.value; if(c.key==='numero') trw.dupAck = false; if(c.key==='retiroOrigem' || c.key==='retiro') trwGravarUltimo(); });
     inp.addEventListener('keydown', e=>{
       if(e.key !== 'Enter') return;
       e.preventDefault(); e.stopPropagation();
@@ -5512,7 +5565,7 @@ async function trwSalvar(){
   try{
     const ref = db.collection('transferencias').doc();
     const dados = {
-      numero:String(d.numero).trim(), paraOnde:String(d.paraOnde||'').trim(), loteOrigem:String(d.loteOrigem||'').trim(), pastoOrigem:String(d.pastoOrigem||'').trim(), lote:String(d.lote||'').trim(), retiro:String(d.retiro||'').trim(), pasto:String(d.pasto||'').trim(),
+      numero:String(d.numero).trim(), paraOnde:String(d.paraOnde||'').trim(), loteOrigem:String(d.loteOrigem||'').trim(), retiroOrigem:String(d.retiroOrigem||'').trim(), pastoOrigem:String(d.pastoOrigem||'').trim(), lote:String(d.lote||'').trim(), retiro:String(d.retiro||'').trim(), pasto:String(d.pasto||'').trim(),
       data: todayISO(), fazendaId: currentFarm.id, farmGroupKey: currentFarm.farmGroupKey||'', fazendaNome: currentFarm.nome||'',
       auditorEmail: currentUser.email||'', auditorNome: currentAuditorNome || currentUser.email || '',
       createdAt: firebase.firestore.Timestamp.now(), createdBy: currentUser.uid
@@ -5521,7 +5574,7 @@ async function trwSalvar(){
     trAudLista.push(rec);
     trAudListaFarm = trAudKey();
     trAudSalvarCache();
-    try{ localStorage.setItem(TR_ULTIMO_KEY+trAudKey(), JSON.stringify({ loteOrigem:dados.loteOrigem, pastoOrigem:dados.pastoOrigem, paraOnde:dados.paraOnde, lote:dados.lote, retiro:dados.retiro, pasto:dados.pasto })); } catch(e){}
+    try{ localStorage.setItem(TR_ULTIMO_KEY+trAudKey(), JSON.stringify({ loteOrigem:dados.loteOrigem, pastoOrigem:dados.pastoOrigem, retiroOrigem:dados.retiroOrigem, paraOnde:dados.paraOnde, lote:dados.lote, retiro:dados.retiro, pasto:dados.pasto })); } catch(e){}
     const res = await anTrConfirmar(ref.set(dados), 2500);
     if(res==='pendente'){ rec._pendente = true; trAudSalvarCache(); }
     toast(res==='ok' ? `Nº ${dados.numero} transferido ✓` : `Nº ${dados.numero} salvo no aparelho ✓ — sobe sozinho quando a internet voltar.`);
