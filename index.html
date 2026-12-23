@@ -5029,13 +5029,39 @@ function anTrRender(){
       <div style="text-align:right;margin-top:4px;"><button class="btn btn-secondary" data-antr-del="${transfEsc(r.docId)}" style="padding:5px 12px;font-size:12px;color:var(--alert);border-color:var(--alert);">Excluir</button></div>
     </div>`).join("") + (lista.length>300 ? `<div class="pasto-hint">Mostrando as 300 mais recentes — a exportação leva todas (${lista.length}).</div>` : '');
 }
+// cópia no aparelho: no curral, sem sinal, a lista continua aparecendo e os registros novos não se perdem
+const ANTR_CACHE_KEY = 'auditacerto_antr_cache_v1';
+function anTrSalvarCache(){
+  try{ localStorage.setItem(ANTR_CACHE_KEY, JSON.stringify(anTrLista.map(r=>({ ...r, createdAt: anTrTs(r) })))); } catch(e){}
+}
+function anTrLerCache(){
+  try{
+    const arr = JSON.parse(localStorage.getItem(ANTR_CACHE_KEY) || '[]');
+    return arr.map(r=>({ ...r, createdAt: { toMillis: ()=> Number(r.createdAt)||0 } }));
+  } catch(e){ return []; }
+}
+// espera o servidor confirmar por um tempo; sem sinal, a gravação fica guardada no aparelho e sobe sozinha depois
+async function anTrConfirmar(promessa, ms=5000){
+  promessa.catch(()=>{});
+  return await Promise.race([ promessa.then(()=>'ok'), new Promise(res=>setTimeout(()=>res('pendente'), ms)) ]);
+}
 async function anTrCarregar(){
   setLoading(true);
   try{
-    const snap = await getSafe(db.collection('transferencias'), 10000);
-    if(snap.uncertain){ toast('Não deu pra carregar agora (conexão instável) — tenta de novo.'); }
-    else anTrLista = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
-  } catch(e){ console.error(e); toast('Erro ao carregar as transferências.'); }
+    const snap = await getSafe(db.collection('transferencias'), 8000);
+    if(snap.uncertain){
+      const cache = anTrLerCache();
+      if(cache.length || !anTrLista.length) anTrLista = anTrLista.length ? anTrLista : cache;
+      toast('Sem conexão — mostrando o que está salvo no aparelho.');
+    } else {
+      anTrLista = snap.docs.map(d=>({ docId:d.id, ...d.data() }));
+      anTrSalvarCache();
+    }
+  } catch(e){
+    console.error(e);
+    if(!anTrLista.length) anTrLista = anTrLerCache();
+    toast('Erro ao carregar — mostrando o que está salvo no aparelho.');
+  }
   finally { setLoading(false); }
   anTrRender();
 }
@@ -5065,27 +5091,32 @@ document.getElementById('btn-antr-registrar').addEventListener('click', async ()
   const jaTem = nums.filter(n => anTrLista.some(r => String(r.numero).trim() === n));
   if(jaTem.length && !confirm(`${jaTem.length} número(s) já têm transferência registrada (${jaTem.slice(0,8).join(', ')}${jaTem.length>8?'…':''}).\n\nRegistrar de novo mesmo assim?`)) return;
   setLoading(true);
-  let feitos = 0;
   try{
     const agora = firebase.firestore.Timestamp.now();
-    for(let i=0;i<nums.length;i+=450){
-      const lote_ = nums.slice(i,i+450);
-      const batch = db.batch();
-      lote_.forEach((n,k)=>{
-        // createdAt com pequeno deslocamento pra manter a ordem digitada
-        const ts = firebase.firestore.Timestamp.fromMillis ? firebase.firestore.Timestamp.fromMillis(agora.toMillis() + i + k) : agora;
-        batch.set(db.collection('transferencias').doc(), { numero:n, paraOnde, lote, retiro, pasto, data, createdAt:ts, createdBy:currentUser.uid, createdByEmail:currentUser.email||'' });
-      });
-      await batch.commit();
-      feitos += lote_.length;
-    }
-    toast(`${feitos} transferência(s) registrada(s).`);
+    const novos = nums.map((n,k)=>{
+      const ref = db.collection('transferencias').doc();
+      const ts = firebase.firestore.Timestamp.fromMillis ? firebase.firestore.Timestamp.fromMillis(agora.toMillis() + k) : agora;
+      return { ref, dados:{ numero:n, paraOnde, lote, retiro, pasto, data, createdAt:ts, createdBy:currentUser.uid, createdByEmail:currentUser.email||'' } };
+    });
+    // aparece na lista na hora e fica guardado no aparelho, com ou sem internet
+    novos.forEach(x=> anTrLista.push({ docId:x.ref.id, ...x.dados }));
+    anTrSalvarCache();
     document.getElementById('antr-numeros').value = '';
     anTrAtualizarPrevia();
-    await anTrCarregar();
+    anTrRender();
+    let pendentes = 0;
+    for(let i=0;i<novos.length;i+=450){
+      const batch = db.batch();
+      novos.slice(i,i+450).forEach(x=> batch.set(x.ref, x.dados));
+      const res = await anTrConfirmar(batch.commit(), pendentes ? 1500 : 5000);
+      if(res === 'pendente') pendentes++;
+    }
+    toast(pendentes
+      ? `${nums.length} transferência(s) salva(s) no aparelho — sobem sozinhas quando a internet voltar.`
+      : `${nums.length} transferência(s) registrada(s).`);
   } catch(e){
     console.error(e);
-    toast(`Erro — ${feitos} de ${nums.length} foram registrados. Confira a lista antes de tentar de novo.`);
+    toast('Erro ao registrar — confira a lista antes de tentar de novo.');
     await anTrCarregar();
   }
   finally { setLoading(false); }
@@ -5100,10 +5131,11 @@ document.getElementById('antr-lista').addEventListener('click', async e=>{
   if(!confirm(`Excluir a transferência do animal ${r.numero} (para ${r.paraOnde||'—'})?`)) return;
   setLoading(true);
   try{
-    await db.collection('transferencias').doc(docId).delete();
     anTrLista = anTrLista.filter(x=>x.docId!==docId);
-    toast('Transferência excluída.');
+    anTrSalvarCache();
     anTrRender();
+    const res = await anTrConfirmar(db.collection('transferencias').doc(docId).delete(), 4000);
+    toast(res==='ok' ? 'Transferência excluída.' : 'Excluída no aparelho — confirma no servidor quando a internet voltar.');
   } catch(err){ console.error(err); toast('Erro ao excluir.'); }
   finally { setLoading(false); }
 });
